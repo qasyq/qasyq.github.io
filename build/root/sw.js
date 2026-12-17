@@ -1,4 +1,4 @@
-const V = 'qasyq-portal-v1';
+const V = 'qasyq-portal-v2';
 const B = '{{BASE}}';
 const SHELL = [B + '/', B + '/manifest.webmanifest', B + '/icon-192.png', B + '/kb/', B + '/kb/assets/style.css', B + '/kb/assets/qasyq-logo.svg', B + '/bank/', B + '/rotation/'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())));
@@ -11,8 +11,8 @@ self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(B + '/')) return;
   // страницы и данные: сначала сеть (всегда свежее), без сети — из кэша
-  if (r.mode === 'navigate' || /\.json$/.test(u.pathname)) {
-    e.respondWith(fetch(r).then(res => put(r, res)).catch(() => caches.match(r, {ignoreSearch: true}).then(c => c || caches.match(B + '/'))));
+  if (r.mode === 'navigate' || r.destination === 'document' || /\.(json|html)$|\/$/.test(u.pathname)) {
+    e.respondWith(fetch(r, {cache: 'no-cache'}).then(res => put(r, res)).catch(() => caches.match(r, {ignoreSearch: true}).then(c => c || caches.match(B + '/'))));
     return;
   }
   // PDF, картинки, стили: из кэша, параллельно обновляем
