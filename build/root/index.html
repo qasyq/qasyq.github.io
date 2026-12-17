@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>QASYQ — рабочий портал</title>
+<meta name="description" content="Рабочий портал команды QASYQ: база знаний, банк блюд, ротация меню и санитарные журналы.">
+<link rel="icon" href="{{BASE}}/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+{{HEAD}}
+<style>
+:root{--o:#F57C00;--ink:#1a1a1a;--mut:#676762;--line:#e5e5df;--paper:#f6f6f3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 Inter,Arial,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+a{color:inherit;text-decoration:none}
+h1,h2{font-family:Manrope,Inter,Arial,sans-serif;margin:0}
+.wrap{width:min(1080px,calc(100% - 32px));margin-inline:auto}
+header{background:#fff;border-top:5px solid var(--o);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.top{display:flex;align-items:center;gap:14px;min-height:76px}
+.top img{width:132px;height:auto;display:block}
+.top .dv{width:1px;height:28px;background:var(--line)}
+.top span{font-weight:600;font-size:15px}
+#install{margin-left:auto;font:700 14px Manrope,Inter,sans-serif;background:var(--ink);color:#fff;border:0;border-radius:10px;padding:0 16px;min-height:44px;cursor:pointer}
+#install:focus-visible,.tile:focus-visible{outline:3px solid #995000;outline-offset:4px}
+main{flex:1;padding:32px 0 48px}
+.hello h1{font-size:clamp(32px,7vw,48px);line-height:1.05;font-weight:800}
+.hello h1 b{color:var(--o)}
+.hello p{color:var(--mut);margin:10px 0 0;max-width:56ch}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:28px}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:28px;min-height:200px;padding:22px;border-radius:18px;background:#fff;border:1px solid var(--line);transition:transform .15s,box-shadow .15s}
+.tile:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgb(0 0 0/.08)}
+.tile .ic{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:#fff3e0;color:#b35a00}
+.tile .ic svg{width:28px;height:28px}
+.tile h2{font-size:clamp(21px,3.4vw,28px);line-height:1.1;font-weight:800}
+.tile p{margin:6px 0 0;color:var(--mut);font-size:15px}
+.tile .go{position:absolute;top:22px;right:22px;font-weight:700;color:var(--mut)}
+.tile.kb{background:var(--o);border-color:var(--o)}
+.tile.kb .ic{background:#1a1a1a;color:var(--o)}.tile.kb p,.tile.kb .go{color:#3d2200}
+.tile.jr{background:var(--ink);border-color:var(--ink);color:#fff}
+.tile.jr .ic{background:#2c2c2a;color:var(--o)}.tile.jr p,.tile.jr .go{color:#bdbdb6}
+.lock{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;font-weight:600;color:var(--o)}
+footer{color:var(--mut);font-size:14px;padding:18px 0 calc(18px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+dialog{border:0;border-radius:16px;padding:22px;max-width:360px}
+dialog h2{font-size:20px;margin-bottom:8px}
+dialog button{margin-top:14px;font:700 15px Manrope,sans-serif;background:var(--o);border:0;border-radius:10px;min-height:44px;padding:0 18px;cursor:pointer}
+@media(max-width:620px){.grid{grid-template-columns:minmax(0,1fr)}.tile{min-height:150px;gap:18px}.top img{width:112px}.top .dv,.top span{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<header><div class="wrap top">
+  <img src="{{BASE}}/kb/assets/qasyq-logo.svg" width="132" height="47" alt="QASYQ">
+  <span class="dv" aria-hidden="true"></span><span>Рабочий портал</span>
+  <button id="install" type="button" hidden>Установить</button>
+</div></header>
+<main class="wrap">
+  <section class="hello"><h1>Всё для работы<b>.</b><br>В одном приложении</h1>
+  <p>Регламенты и техкарты, новые блюда, ротация меню и санитарные журналы. Установите портал на телефон — он откроется как обычное приложение.</p></section>
+  <nav class="grid" aria-label="Разделы портала">
+    <a class="tile kb" href="{{BASE}}/kb/">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Zm0 0A2 2 0 0 0 6 22h13"/><path d="M9 7h6"/></svg></span>
+      <span class="go" aria-hidden="true">↗</span>
+      <div><h2>База знаний</h2><p>Регламенты, пищевая безопасность, техкарты, фотокарточки, кассиры</p></div>
+    </a>
+    <a class="tile" href="{{BASE}}/bank/">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M12 3v4M8 5l1 3M16 5l-1 3"/></svg></span>
+      <span class="go" aria-hidden="true">↗</span>
+      <div><h2>Банк блюд</h2><p>Новые блюда: рецептура, себестоимость, готовность к вводу</p></div>
+    </a>
+    <a class="tile" href="{{BASE}}/rotation/">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M19 2v4h-4M5 22v-4h4"/></svg></span>
+      <span class="go" aria-hidden="true">↗</span>
+      <div><h2>Ротация</h2><p>Что вводим и выводим на этой и следующих неделях</p></div>
+    </a>
+    <a class="tile jr" href="{{BASE}}/journals/">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9z"/><path d="M15 5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3"/><path d="m9 14 2 2 4-4"/></svg></span>
+      <span class="go" aria-hidden="true">↗</span>
+      <div><h2>Санитарные журналы</h2><p>Температуры, бракераж, уборка — заполнение с телефона</p><span class="lock">🔒 Вход для сотрудников</span></div>
+    </a>
+  </nav>
+</main>
+<footer><div class="wrap"><span>QASYQ</span><span>Портал команды</span></div></footer>
+<script>{
+const b=document.getElementById('install');let req=null;
+const sa=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+b.hidden=sa;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();req=e});
+addEventListener('appinstalled',()=>{b.hidden=true});
+b.onclick=async()=>{
+  if(req){const p=req;req=null;try{await p.prompt();await p.userChoice;return}catch(e){}}
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const d=document.createElement('dialog');
+  d.innerHTML='<h2>Установить QASYQ</h2><p></p><button type="button">Понятно</button>';
+  d.querySelector('p').textContent=ios?'Откройте портал в Safari, нажмите «Поделиться» → «На экран „Домой“» → «Добавить».':'Откройте меню браузера (⋮) и выберите «Установить приложение» или «Добавить на главный экран».';
+  document.body.append(d);d.querySelector('button').onclick=()=>d.close();d.onclose=()=>d.remove();d.showModal();
+};
+}</script>
+</body></html>
