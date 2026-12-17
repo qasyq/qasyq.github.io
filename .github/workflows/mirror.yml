@@ -1,0 +1,59 @@
+name: mirror-old-sites
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download old sites
+        run: |
+          python3 - <<'PY'
+          import os, re, urllib.request, urllib.parse, json, time
+          UA={'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36'}
+          def get(url):
+              for i in range(3):
+                  try:
+                      return urllib.request.urlopen(urllib.request.Request(url,headers=UA),timeout=60).read()
+                  except Exception as e:
+                      err=e; time.sleep(2)
+              print('FAIL',url,err); return None
+          log=[]
+          for host in ['qasyq-knowledge','qasyq-menu-lab']:
+              base=f'https://{host}.ivory-mouse-8906.chatgpt.site'
+              out=f'mirror/{host}'
+              seen=set(); q=['/']
+              while q:
+                  p=q.pop(0)
+                  p=p.split('#')[0]
+                  if not p or p in seen or not p.startswith('/') or p.startswith('/cdn-cgi') or p.startswith('/notify'): continue
+                  seen.add(p)
+                  b=get(base+p)
+                  if b is None: log.append(['FAIL',host,p]); continue
+                  path=urllib.parse.unquote(p.split('?')[0])
+                  if path.endswith('/'): path+='index.html'
+                  fp=out+path
+                  os.makedirs(os.path.dirname(fp),exist_ok=True)
+                  open(fp,'wb').write(b)
+                  log.append(['OK',host,p,len(b)])
+                  if fp.endswith(('.html','.css','.js','.webmanifest','.json')):
+                      t=b.decode('utf-8','ignore')
+                      for m in re.findall(r'''(?:href|src)=["']([^"']+)["']|url\(["']?([^)"']+)["']?\)|["'](/[^"'\s]+\.(?:json|pdf|png|jpg|jpeg|webp|svg|webmanifest|js|css)(?:\?[^"']*)?)["']''',t):
+                          for u in m:
+                              if not u: continue
+                              if u.startswith(base): u=u[len(base):]
+                              if u.startswith('/'): q.append(u)
+                              elif not re.match(r'^[a-z]+:',u) and not u.startswith('#'):
+                                  q.append(urllib.parse.urljoin(p,u))
+          os.makedirs('mirror',exist_ok=True)
+          json.dump(log,open('mirror/log.json','w'),ensure_ascii=False,indent=0)
+          print(sum(1 for l in log if l[0]=='OK'),'ok',sum(1 for l in log if l[0]!='OK'),'fail')
+          PY
+      - name: Commit
+        run: |
+          git config user.name "qasyq-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add mirror
+          git commit -m "Mirror old sites" || echo nothing
+          git push
