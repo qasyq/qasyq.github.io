@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630">
+<rect width="1200" height="630" fill="#F57C00"/>
+<rect x="738" width="462" height="630" fill="#1a1a1a"/>
+<rect x="64" y="72" width="368" height="158" rx="28" fill="#fff"/>
+<image x="98" y="100" width="300" height="106" xlink:href="LOGO"/>
+<g font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold">
+<text x="64" y="385" font-size="72" fill="#1a1a1a">Рабочий</text>
+<text x="64" y="462" font-size="72" fill="#1a1a1a">портал</text>
+<text x="64" y="520" font-size="27" fill="#3d2200">Всё для команды QASYQ</text>
+<text x="64" y="556" font-size="27" fill="#3d2200">в одном приложении</text>
+<g font-size="28" fill="#fff">
+<rect x="774" y="40" width="390" height="127" rx="18" fill="#2c2c2a"/><circle cx="807" cy="104" r="7" fill="#F57C00"/><text x="830" y="114">База знаний</text>
+<rect x="774" y="181" width="390" height="127" rx="18" fill="#2c2c2a"/><circle cx="807" cy="245" r="7" fill="#F57C00"/><text x="830" y="255">Банк блюд</text>
+<rect x="774" y="322" width="390" height="127" rx="18" fill="#2c2c2a"/><circle cx="807" cy="386" r="7" fill="#F57C00"/><text x="830" y="396">Ротация</text>
+<rect x="774" y="463" width="390" height="127" rx="18" fill="#2c2c2a"/><circle cx="807" cy="527" r="7" fill="#F57C00"/><text x="830" y="537">Журналы СЭС</text>
+</g></g></svg>

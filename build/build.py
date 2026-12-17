@@ -1,7 +1,8 @@
 """Собирает портал QASYQ в папку _site из mirror/ (старые сайты), build/ (общие файлы) и репозитория rotation."""
 import os, re, shutil, glob, json, sys
 
-BASE = os.environ.get('BASE', '/portal').rstrip('/')   # для своего домена: BASE=''
+BASE = os.environ.get('BASE', '').rstrip('/')        # подпапка сайта; для qasyq.github.io пусто
+SITE = os.environ.get('SITE', 'https://qasyq.github.io').rstrip('/')
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'build')
 OUT = os.path.join(ROOT, '_site')
@@ -15,7 +16,7 @@ def rd(p): return open(p, encoding='utf-8').read()
 def wr(p, t):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     open(p, 'w', encoding='utf-8').write(t)
-def sub(_, s): return s.replace('{{BASE}}', BASE)
+def sub(_, s): return s.replace('{{BASE}}', BASE).replace('{{SITE}}', SITE)
 
 HEAD = sub(None, rd(os.path.join(SRC, 'head.html')))
 BAR = sub(None, rd(os.path.join(SRC, 'bar.html')))
@@ -99,6 +100,18 @@ for f in ('kb-192.png', 'kb-512.png'):
 os.makedirs(os.path.join(OUT, 'journals'), exist_ok=True)
 wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD))
 open(os.path.join(OUT, '.nojekyll'), 'w').close()
+
+# --- картинка для превью ссылки (og.svg -> og.png в деплое через rsvg-convert) ---
+og = rd(os.path.join(SRC, 'og.svg'))
+logo = re.sub(r'<\?xml.*?\?>', '', rd(os.path.join(KB, 'assets', 'qasyq-logo.svg')))
+tag = re.search(r'<svg\b[^>]*>', logo).group(0)
+logo = logo.replace(tag, re.sub(r'\s(width|height|x|y)="[^"]*"', '', tag).replace('<svg', '<svg x="98" y="100" width="300" height="106"', 1), 1)
+wr(os.path.join(OUT, 'og.svg'), re.sub(r'<image [^>]*/>', lambda _: logo, og))
+import subprocess
+try:
+    subprocess.run(['rsvg-convert', os.path.join(OUT, 'og.svg'), '-o', os.path.join(OUT, 'og.png')], check=True)
+except Exception as e:
+    print('WARN: og.png not rendered:', e)
 
 n = sum(len(f) for _, _, f in os.walk(OUT))
 print('built', n, 'files into _site, BASE =', repr(BASE))
