@@ -19,6 +19,7 @@ jobs:
         with:
           repository: antonk-coder/rotation
           path: rotation-src
+      - run: sudo apt-get install -y -q librsvg2-bin
       - run: python3 build/build.py rotation-src
       - uses: actions/upload-pages-artifact@v3
         with:
