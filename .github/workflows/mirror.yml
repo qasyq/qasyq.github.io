@@ -23,7 +23,7 @@ jobs:
           for host in ['qasyq-knowledge','qasyq-menu-lab']:
               base=f'https://{host}.ivory-mouse-8906.chatgpt.site'
               out=f'mirror/{host}'
-              seen=set(); q=['/']
+              seen=set(); q=['/']+(['/icon-512.png']+['/photos/'+x for x in ['salat-rubin.jpg','salat-pekin.png','chicken-cashew.png','mexican-soup.png','dapanji.png','alfredo.png']] if host=='qasyq-menu-lab' else [])
               while q:
                   p=q.pop(0)
                   p=p.split('#')[0]
