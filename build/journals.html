@@ -3,26 +3,350 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QASYQ — Санитарные журналы</title>
 <link rel="icon" href="{{BASE}}/icon-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 {{HEAD}}
 <style>
+:root{--o:#F57C00;--ink:#1a1a1a;--mut:#676762;--line:#e5e5df;--paper:#f6f6f3;--ok:#1f7a3f;--bad:#c0392b}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#1a1a1a;color:#fff;font:16px/1.5 Inter,Arial,sans-serif;min-height:100vh}
-main{width:min(640px,calc(100% - 32px));margin:0 auto;padding:48px 0}
-.ic{width:64px;height:64px;border-radius:18px;background:#2c2c2a;color:#F57C00;display:grid;place-items:center;margin-bottom:22px}
-h1{font:800 clamp(30px,7vw,44px)/1.05 Manrope,Inter,sans-serif;margin:0}
-h1 b{color:#F57C00}
-p{color:#bdbdb6;margin:14px 0 0}
-.box{margin-top:28px;padding:18px;border-radius:14px;background:#262624;border:1px solid #3a3a37}
-.box strong{color:#fff}
-a.btn{display:inline-flex;align-items:center;min-height:46px;margin-top:26px;padding:0 18px;border-radius:12px;background:#F57C00;color:#1a1a1a;font:700 15px Manrope,sans-serif;text-decoration:none}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 Inter,Arial,sans-serif;min-height:100vh}
+h1,h2,h3{font-family:Manrope,Inter,sans-serif;margin:0;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{width:min(760px,calc(100% - 24px));margin:0 auto;padding:16px 0 90px}
+.muted{color:var(--mut)}.small{font-size:13px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#fff;font-weight:600}
+.btn.pri{background:var(--o);border-color:var(--o);color:#1a1a1a}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.full{width:100%}
+.btn:disabled{opacity:.5}
+.btn:focus-visible,.chip:focus-visible,.row:focus-visible{outline:3px solid #995000;outline-offset:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;min-height:54px}
+.row b{font-weight:600}.row .r{margin-left:auto;text-align:right;font-size:13px;color:var(--mut)}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eee}
+.tag.ok{background:#e3f3e8;color:var(--ok)}.tag.bad{background:#fbe5e2;color:var(--bad)}.tag.o{background:#fff3e0;color:#9a4b00}
+label.f{display:block;margin-top:12px;font-size:14px;font-weight:600}
+label.f input,label.f select,label.f textarea{display:block;width:100%;margin-top:6px;min-height:46px;padding:10px 12px;border:1px solid #cfcfc8;border-radius:10px;background:#fff;font-size:16px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.seg button{flex:1 1 auto;min-height:42px;padding:0 10px;border-radius:10px;border:1px solid #cfcfc8;background:#fff;font-size:14px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1{font-size:clamp(24px,6vw,32px)}
+.top .me{margin-left:auto;font-size:13px;text-align:right}
+.grid5{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:12px}
+.jt{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:left;min-height:86px}
+.jt[aria-pressed=true]{border:2px solid var(--o)}
+.jt b{display:block;font-family:Manrope,sans-serif;font-size:15px}
+.jt span{font-size:13px;color:var(--mut)}
+.pin{display:flex;gap:10px;justify-content:center;margin:18px 0}
+.pin i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ink)}
+.pin i.on{background:var(--ink)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto}
+.pad button{min-height:64px;border-radius:16px;border:1px solid var(--line);background:#fff;font:700 24px Manrope,sans-serif}
+.err{color:var(--bad);font-weight:600;margin-top:10px;text-align:center}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+.tile{position:relative;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:left;min-height:90px;display:flex;flex-direction:column;gap:6px}
+.tile.done{border-color:#9fd3b0;background:#f3fbf5}
+.tile img{width:100%;height:90px;object-fit:cover;border-radius:8px;background:#eee}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center;z-index:1000}
+.sheet>div{background:var(--paper);width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+.sheet h2{font-size:22px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;z-index:2000;font-weight:600;max-width:90vw}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:10px}
+.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#eee}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head>
 <body><nav class="qp-bar" aria-label="Портал QASYQ"><a href="{{BASE}}/"><span class="qp-q">Q</span>← Главная</a><span class="qp-sec">Санитарные журналы</span></nav>
-<main>
-  <div class="ic"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-  <h1>Санитарные журналы<b>.</b></h1>
-  <p>Раздел для сотрудников: заполнение журналов с телефона, вход по личному логину.</p>
-  <div class="box"><strong>Раздел готовится к запуску.</strong><p>Сюда переезжают журналы СЭС: формы, записи и выгрузка для проверки. Пока журналы заполняются там же, где и раньше.</p></div>
-  <a class="btn" href="{{BASE}}/">← На главную</a>
-</main>
+<main class="wrap" id="app"><p class="muted">Загрузка журналов…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+var SB_URL='https://kinrsewkfperdtqndpdi.supabase.co', SB_KEY='sb_publishable_LJ5QFu8esD92mjhuRkwQZQ_pIIbedIP';
+var sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'qasyq-journals'}});
+var $app=document.getElementById('app');
+var J=[
+ {id:'inspection',t:'Утренний осмотр и допуск',s:'Осмотр',h:'Перед сменой'},
+ {id:'fridges',t:'Температура холодильников',s:'Холодильники',h:'Начало и конец смены'},
+ {id:'quality',t:'Бракераж готовой продукции',s:'Бракераж',h:'Температура каждой партии'},
+ {id:'general',t:'Генеральная уборка',s:'Генеральная',h:'Раз в месяц'},
+ {id:'daily',t:'Ежедневная уборка',s:'Уборка с фото',h:'Ежедневно, в конце смены'}];
+var WS={kitchen:'Кухня',hot:'Горячий цех',meat:'Мясной цех',peeling:'Зачистка овощей',cutting:'Нарезка овощей',molding:'Лепка',vegetable:'Овощной цех',salad:'Салатный цех',warehouse:'Склад',logistics:'Логистика'};
+var ROLE={admin:'Администратор',manager:'Шеф / управляющий',employee:'Сотрудник'};
+var S={me:null,point:null,day:today(),j:'inspection',view:'j'};
+
+function today(){return new Date(Date.now()+5*3600e3).toISOString().slice(0,10)}
+function nowTime(){return new Date(Date.now()+5*3600e3).toISOString().slice(11,16)}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmtDay(d){var p=d.split('-');return p[2]+'.'+p[1]+'.'+p[0]}
+function fmtTime(ts){var d=new Date(new Date(ts).getTime()+5*3600e3);return d.toISOString().slice(11,16)}
+function boss(){return S.me&&(S.me.role==='admin'||S.me.role==='manager')}
+function point(){return S.me.points.filter(function(p){return p.id===S.point})[0]}
+function areas(){var p=point();var w=(p&&p.workshops)||['kitchen'];return w.map(function(x){return WS[x]||x})}
+function toast(t){var d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},2600)}
+function q(s,r){return (r||document).querySelector(s)}
+function plural(n,a,b,c){var m=n%10,h=n%100;return n+' '+(m===1&&h!==11?a:(m>=2&&m<=4&&(h<10||h>=20)?b:c))}
+
+async function boot(){
+  try{
+    var ses=(await sb.auth.getSession()).data.session;
+    if(!ses){var r=await sb.auth.signInAnonymously(); if(r.error) throw r.error}
+    var w=await sb.rpc('whoami'); if(w.error) throw w.error;
+    if(!w.data){return loginCity()}
+    S.me=w.data; var saved=null; try{saved=localStorage.getItem('qj-point')}catch(e){}
+    S.point=(S.me.points.filter(function(p){return p.id===saved})[0]||S.me.points[0]||{}).id||null;
+    render();
+  }catch(e){$app.innerHTML='<div class="card"><h2>Не удалось открыть журналы</h2><p class="muted">Проверьте интернет и попробуйте ещё раз.</p><p class="small muted">'+esc(e.message||e)+'</p><button class="btn pri" id="retry">Повторить</button></div>';q('#retry').onclick=boot}
+}
+
+/* ---------- вход ---------- */
+var LP=null;
+async function loginCity(){
+  if(!LP){var r=await sb.rpc('login_points'); LP=r.data||[]}
+  var cities=[];LP.forEach(function(p){if(cities.indexOf(p.city)<0)cities.push(p.city)});
+  var c=sessionStorage.getItem('qj-city')||'';
+  $app.innerHTML='<h1>Вход в журналы</h1><p class="muted">Выберите свою точку, найдите себя в списке и введите ПИН.</p>'+
+   '<div class="chips" style="margin-top:12px">'+cities.map(function(x){return '<button class="chip" data-c="'+esc(x)+'" aria-pressed="'+(x===c)+'">'+esc(x)+'</button>'}).join('')+'</div>'+
+   '<div id="pl">'+(c?LP.filter(function(p){return p.city===c}).map(function(p){return '<button class="row" data-p="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><span class="r">→</span></button>'}).join(''):'<p class="muted">Сначала выберите город.</p>')+'</div>';
+  $app.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){sessionStorage.setItem('qj-city',b.dataset.c);loginCity()}});
+  $app.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){loginRoster(b.dataset.p)}});
+}
+async function loginRoster(pid){
+  var p=LP.filter(function(x){return x.id===pid})[0];
+  $app.innerHTML='<p class="muted">Загрузка…</p>';
+  var r=await sb.rpc('login_roster',{p:pid}); var list=r.data||[];
+  $app.innerHTML='<button class="btn" id="bk">← Точки</button><h1 style="margin-top:12px">'+esc(p.name)+'</h1><p class="muted">Нажмите на своё имя.</p>'+
+   '<label class="f">Поиск<input id="qs" placeholder="Имя"></label><div id="rl"></div>';
+  q('#bk').onclick=loginCity;
+  function draw(){var s=q('#qs').value.trim().toLowerCase();q('#rl').innerHTML=list.filter(function(x){return !s||x.name.toLowerCase().indexOf(s)>=0}).map(function(x){return '<button class="row" data-s="'+x.id+'"><b>'+esc(x.name)+'</b><span class="r">'+(x.has_pin?'ПИН задан':'<span class="tag o">первый вход</span>')+'</span></button>'}).join('')||'<p class="muted">Никого не нашли. Если вас нет в списке, обратитесь к шефу.</p>';
+   q('#rl').querySelectorAll('[data-s]').forEach(function(b){b.onclick=function(){var x=list.filter(function(y){return y.id===b.dataset.s})[0];pinPad(x,pid)}})}
+  q('#qs').oninput=draw;draw();
+}
+function pinPad(x,pid){
+  var first=!x.has_pin, step=1, a='', b='';
+  function view(msg){
+    var title=first?(step===1?'Придумайте ПИН из 4 цифр':'Повторите ПИН'):'Введите ПИН';
+    var cur=step===1?a:b;
+    $app.innerHTML='<button class="btn" id="bk">← Список</button><h2 style="margin-top:14px;text-align:center">'+esc(x.name)+'</h2><p class="muted" style="text-align:center">'+title+(first&&step===1?'<br><span class="small">Запомните его — он нужен для входа на любом телефоне.</span>':'')+'</p>'+
+     '<div class="pin">'+[0,1,2,3].map(function(i){return '<i class="'+(i<cur.length?'on':'')+'"></i>'}).join('')+'</div>'+
+     '<div class="pad">'+[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(function(k){return k===''?'<span></span>':'<button data-k="'+k+'" aria-label="'+(k==='⌫'?'Стереть':k)+'">'+k+'</button>'}).join('')+'</div>'+(msg?'<p class="err">'+esc(msg)+'</p>':'');
+    q('#bk').onclick=function(){loginRoster(pid)};
+    $app.querySelectorAll('[data-k]').forEach(function(btn){btn.onclick=function(){press(btn.dataset.k)}});
+  }
+  async function press(k){
+    if(k==='⌫'){if(step===1)a=a.slice(0,-1);else b=b.slice(0,-1);return view()}
+    if(step===1){if(a.length<4)a+=k}else{if(b.length<4)b+=k}
+    view();
+    if(step===1&&a.length===4){if(first){step=2;return view()} return go(a)}
+    if(step===2&&b.length===4){if(a!==b){a='';b='';step=1;return view('ПИН не совпал. Придумайте заново.')} return go(a)}
+  }
+  async function go(pin){
+    var r=await sb.rpc('login',{sid:x.id,pin:pin});
+    var res=r.error?('ERR '+r.error.message):r.data;
+    if(res==='OK'){try{localStorage.setItem('qj-point',pid)}catch(e){} return boot()}
+    a='';b='';step=1;
+    view(res==='WRONG'?'Неверный ПИН':res==='LOCKED'?'Слишком много попыток. Подождите 15 минут или попросите шефа сбросить ПИН.':'Не получилось войти: '+res);
+  }
+  view();
+}
+
+/* ---------- главный экран ---------- */
+function render(){
+  if(!S.point){$app.innerHTML='<div class="card"><h2>Нет доступа к точкам</h2><p class="muted">Попросите шефа открыть вам доступ.</p><button class="btn" id="lo">Выйти</button></div>';q('#lo').onclick=logout;return}
+  var p=point();
+  var tabs=J.map(function(j){return '<button class="jt" data-j="'+j.id+'" aria-pressed="'+(S.view==='j'&&S.j===j.id)+'"><b>'+j.s+'</b><span id="cnt-'+j.id+'">…</span></button>'}).join('');
+  if(boss()) tabs+='<button class="jt" data-v="staff" aria-pressed="'+(S.view==='staff')+'"><b>Сотрудники</b><span>ПИН и доступ</span></button><button class="jt" data-v="eq" aria-pressed="'+(S.view==='eq')+'"><b>Чек-лист</b><span>Оборудование</span></button><button class="jt" data-v="net" aria-pressed="'+(S.view==='net')+'"><b>Обзор сети</b><span>Все точки</span></button><button class="jt" data-v="exp" aria-pressed="'+(S.view==='exp')+'"><b>Выгрузка</b><span>Для проверки</span></button>';
+  $app.innerHTML='<div class="top"><div><h1>'+esc(p.name)+'</h1><div class="muted small">'+esc(p.city)+(p.hub?' · Цех / хаб':' · ДК')+'</div></div><div class="me"><b>'+esc(S.me.name)+'</b><br><span class="muted">'+ROLE[S.me.role]+'</span> · <button class="btn" style="min-height:32px;padding:0 10px;font-size:13px" id="lo">Выйти</button></div></div>'+
+   (S.me.points.length>1?'<div class="chips" style="margin-top:12px">'+S.me.points.map(function(x){return '<button class="chip" data-p="'+esc(x.id)+'" aria-pressed="'+(x.id===S.point)+'">'+esc(x.name)+'</button>'}).join('')+'</div>':'')+
+   '<label class="f" style="max-width:220px">Дата журналов<input type="date" id="day" value="'+S.day+'" max="'+today()+'"></label>'+
+   '<div class="grid5">'+tabs+'</div><div id="body"></div>';
+  q('#lo').onclick=logout;
+  q('#day').onchange=function(){S.day=this.value||today();render()};
+  $app.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){S.point=b.dataset.p;try{localStorage.setItem('qj-point',S.point)}catch(e){}render()}});
+  $app.querySelectorAll('[data-j]').forEach(function(b){b.onclick=function(){S.view='j';S.j=b.dataset.j;render()}});
+  $app.querySelectorAll('[data-v]').forEach(function(b){b.onclick=function(){S.view=b.dataset.v;render()}});
+  counts();
+  if(S.view==='staff')return staffView(); if(S.view==='eq')return eqView(); if(S.view==='net')return netView(); if(S.view==='exp')return expView();
+  journal();
+}
+async function logout(){await sb.rpc('logout');S.me=null;LP=null;boot()}
+async function counts(){
+  var r=await sb.from('entries').select('journal').eq('point_id',S.point).eq('day',S.day).eq('deleted',false);
+  var c={};(r.data||[]).forEach(function(e){c[e.journal]=(c[e.journal]||0)+1});
+  var ph=await sb.from('photos').select('item_id').eq('point_id',S.point).eq('day',S.day).is('entry_id',null).is('replaced_by',null);
+  var items={};(ph.data||[]).forEach(function(x){if(x.item_id)items[x.item_id]=1});
+  J.forEach(function(j){var el=q('#cnt-'+j.id);if(!el)return;el.textContent=j.id==='daily'?(Object.keys(items).length+' с фото'):(c[j.id]?plural(c[j.id],'запись','записи','записей'):'Нет записей')});
+}
+
+/* ---------- журналы ---------- */
+async function journal(){
+  var j=J.filter(function(x){return x.id===S.j})[0];
+  var B=q('#body');B.innerHTML='<h2 style="margin-top:18px">'+j.t+'</h2><p class="muted small">'+j.h+' · '+fmtDay(S.day)+'</p><div id="jb"><p class="muted">Загрузка…</p></div>';
+  if(S.j==='daily')return daily();
+  var r=await sb.from('entries').select('*').eq('point_id',S.point).eq('day',S.day).eq('journal',S.j).eq('deleted',false).order('saved_at',{ascending:false});
+  var list=r.data||[];
+  var ph=await sb.from('photos').select('id,entry_id,path').eq('point_id',S.point).eq('day',S.day).not('entry_id','is',null);
+  var phBy={};(ph.data||[]).forEach(function(x){(phBy[x.entry_id]=phBy[x.entry_id]||[]).push(x)});
+  var html='';
+  if(S.j==='inspection'){
+    var ro=await sb.rpc('point_roster',{p:S.point}); var roster=ro.data||[];
+    var done={};list.forEach(function(e){var k=e.fields.employeeId||e.fields.employee;if(!done[k])done[k]=e});
+    html+='<div class="card"><b>Сотрудники точки</b><div class="muted small">Осмотрено '+roster.filter(function(x){return done[x.id]}).length+' из '+roster.length+' · нажмите на имя для осмотра</div>'+
+      roster.map(function(x){var e=done[x.id];return '<button class="row" data-emp="'+x.id+'"><b>'+esc(x.name)+'</b><span class="r">'+(e?'<span class="tag '+(e.fields.decision==='Допущен'?'ok':'bad')+'">'+esc(e.fields.decision)+'</span><br>'+fmtTime(e.saved_at):'Без осмотра')+'</span></button>'}).join('')+
+      '<button class="btn full" style="margin-top:10px" id="manual">Ввести имя вручную</button></div>';
+  } else html+='<button class="btn pri full" style="margin-top:12px" id="new">+ Новая запись</button>';
+  html+='<h3 style="margin-top:18px">Записи журнала · '+plural(list.length,'запись','записи','записей')+'</h3>';
+  html+=list.length?list.map(function(e){return entryCard(e,phBy[e.id])}).join(''):'<p class="muted">Записей пока нет.</p>';
+  q('#jb').innerHTML=html;
+  var nb=q('#new');if(nb)nb.onclick=function(){form(S.j)};
+  var mb=q('#manual');if(mb)mb.onclick=function(){form('inspection',null)};
+  q('#jb').querySelectorAll('[data-emp]').forEach(function(b){b.onclick=function(){var ro2=b.querySelector('b').textContent;form('inspection',{id:b.dataset.emp,name:ro2})}});
+  q('#jb').querySelectorAll('[data-del]').forEach(function(b){b.onclick=async function(){if(!confirmBox('Удалить запись?'))return;var r2=await sb.from('entries').update({deleted:true}).eq('id',b.dataset.del);if(r2.error)return toast('Не удалось удалить');toast('Запись удалена');render()}});
+  q('#jb').querySelectorAll('[data-ph]').forEach(function(b){b.onclick=function(){showPhoto(b.dataset.ph)}});
+}
+function confirmBox(t){return window.confirm?window.confirm(t):true}
+var LBL={employee:'Сотрудник',shift:'Смена',area:'Цех / помещение',well:'Жалоб на самочувствие нет',noCold:'Кашля и насморка нет',noInjuries:'Поражений и порезов на руках нет',uniform:'Одежда и руки в порядке',decision:'Допуск к работе',
+ equipment:'Холодильник / морозильник',check:'Замер',measuredAt:'Время замера',range:'Допустимо, °',temperature:'Температура, °',correction:'Отклонение и решение',
+ dish:'Блюдо',batch:'Партия',zone:'Зона',walls:'Стены / двери',shelves:'Полки / стеллажи',corners:'Труднодоступные места',agent:'Средство',performer:'Кто выполнил'};
+function entryCard(e,phs){
+  var f=e.fields||{};var head='';
+  if(e.journal==='inspection')head=esc(f.employee)+' · '+esc(f.area||'')+' <span class="tag '+(f.decision==='Допущен'?'ok':'bad')+'">'+esc(f.decision||'')+'</span>';
+  else if(e.journal==='fridges')head='№ '+esc(f.equipment)+' · '+esc(f.check||'')+' · <b>'+esc(f.temperature)+' °C</b>';
+  else if(e.journal==='quality')head=esc(f.dish)+' · партия '+esc(f.batch)+' · <b>'+esc(f.temperature)+' °C</b>';
+  else head=esc(f.zone||'')+' · '+esc(f.area||'');
+  var keys=Object.keys(f).filter(function(k){return k!=='employeeId'&&LBL[k]});
+  return '<div class="card"><div>'+head+'</div><div class="small muted" style="margin-top:6px">'+keys.map(function(k){return LBL[k]+': '+esc(f[k])}).join(' · ')+'</div>'+
+   ((phs||[]).length?'<div style="margin-top:8px">'+phs.map(function(p){return '<button class="btn" data-ph="'+esc(p.path)+'">Фото</button> '}).join('')+'</div>':'')+
+   '<div class="small muted" style="margin-top:6px">'+esc(e.author_name||'')+' · '+fmtDay(e.day)+' · '+fmtTime(e.saved_at)+(boss()||e.author_id===S.me.id?' · <button class="btn" style="min-height:30px;padding:0 8px;font-size:12px" data-del="'+e.id+'">Удалить</button>':'')+'</div></div>';
+}
+function seg(name,opts,val){return '<div class="seg" data-seg="'+name+'">'+opts.map(function(o){return '<button type="button" aria-pressed="'+(o===val)+'" data-v="'+esc(o)+'">'+esc(o)+'</button>'}).join('')+'</div>'}
+function form(kind,emp){
+  var A=areas(), html='';
+  var shiftDef=(+nowTime().slice(0,2)>=18||+nowTime().slice(0,2)<5)?'Ночная':'Дневная';
+  if(kind==='inspection'){
+    html='<h2>Осмотр сотрудника</h2>'+(emp?'<p><b>'+esc(emp.name)+'</b></p>':'<label class="f">Фамилия и имя сотрудника<input name="employee" required></label>')+
+     '<label class="f">Смена</label>'+seg('shift',['Дневная','Ночная'],shiftDef)+
+     '<label class="f">Цех / помещение</label>'+seg('area',A,A.length===1?A[0]:'')+
+     [['well','Жалоб на самочувствие нет'],['noCold','Кашля и насморка нет'],['noInjuries','Поражений и порезов на руках нет'],['uniform','Одежда и руки в порядке']].map(function(x){return '<label class="f">'+x[1]+'</label>'+seg(x[0],['Да','Нет'],'Да')}).join('')+
+     '<label class="f">Допуск к работе</label>'+seg('decision',['Допущен','Не допущен'],'Допущен')+photoField('Фото после осмотра');
+  } else if(kind==='fridges'){
+    var h=+nowTime().slice(0,2);
+    html='<h2>Замер температуры</h2><label class="f">№ холодильника / морозильника<input name="equipment" required placeholder="Например, 2"></label>'+
+     '<label class="f">Цех / помещение</label>'+seg('area',A,A.length===1?A[0]:'')+
+     '<label class="f">Замер</label>'+seg('check',['Утро / начало смены','Вечер / конец смены','Внеплановый'],h<14?'Утро / начало смены':'Вечер / конец смены')+
+     '<label class="f">Время замера<input name="measuredAt" type="time" value="'+nowTime()+'"></label>'+
+     '<label class="f">Допустимо, °<input name="range" placeholder="Например, +2…+6"></label>'+
+     '<label class="f">Фактическая температура, °<input name="temperature" inputmode="decimal" required></label>'+
+     '<label class="f">Отклонение и принятое решение<textarea name="correction" rows="2"></textarea></label>'+photoField('Фото термощупа');
+  } else if(kind==='quality'){
+    html='<h2>Новая партия</h2><label class="f">Блюдо<input name="dish" required placeholder="Например, котлета по-киевски"></label>'+
+     '<label class="f">Номер партии<input name="batch" required></label>'+
+     '<label class="f">Цех / помещение</label>'+seg('area',A,A.length===1?A[0]:'')+
+     '<label class="f">Температура готового блюда, °<input name="temperature" inputmode="decimal" required></label>'+photoField('Фото термощупа');
+  } else if(kind==='general'){
+    var o=['Выполнено','Не выполнялось','Не применимо'];
+    html='<h2>Генеральная уборка</h2><label class="f">Цех / помещение</label>'+seg('area',A,A.length===1?A[0]:'')+
+     '<label class="f">Зона уборки<input name="zone" required></label>'+
+     [['walls','Стены / двери'],['shelves','Полки / стеллажи'],['equipment','Оборудование снаружи'],['corners','Труднодоступные места']].map(function(x){return '<label class="f">'+x[1]+'</label>'+seg(x[0],o,'Выполнено')}).join('')+
+     '<label class="f">Использованное средство<input name="agent"></label><label class="f">Кто выполнил уборку<input name="performer"></label>';
+  }
+  html+='<p class="small muted" style="margin-top:12px">Ваше имя и время сохранения запишутся автоматически.</p><div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn" id="cx">Отмена</button><button type="submit" class="btn pri" style="flex:1" id="sv">Сохранить запись</button></div>';
+  var sh=sheet('<form id="fm">'+html+'</form>');
+  sh.querySelectorAll('[data-seg]').forEach(function(g){g.querySelectorAll('button').forEach(function(b){b.onclick=function(){g.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true')}})});
+  q('#cx',sh).onclick=function(){sh.remove()};
+  bindPhoto(sh);
+  q('#fm',sh).onsubmit=async function(ev){
+    ev.preventDefault();
+    var f={};new FormData(this).forEach(function(v,k){if(k!=='photo')f[k]=String(v).trim()});
+    sh.querySelectorAll('[data-seg]').forEach(function(g){var b=g.querySelector('[aria-pressed=true]');f[g.dataset.seg]=b?b.dataset.v:''});
+    if(kind==='inspection'&&emp){f.employee=emp.name;f.employeeId=emp.id}
+    if(A.length>1&&!f.area)return toast('Выберите цех / помещение');
+    var btn=q('#sv',sh);btn.disabled=true;btn.textContent='Сохранение…';
+    var r=await sb.from('entries').insert({point_id:S.point,journal:kind,day:S.day,fields:f,author_id:S.me.id,author_name:S.me.name}).select('id').single();
+    if(r.error){btn.disabled=false;btn.textContent='Сохранить запись';return toast('Не удалось сохранить. Попробуйте ещё раз.')}
+    var file=sh._photo;
+    if(file){var up=await uploadPhoto(file,{entry_id:r.data.id});if(!up)toast('Запись сохранена, но фото не загрузилось')}
+    sh.remove();toast('Сохранено');render();
+  };
+}
+function photoField(t){return '<label class="f">'+t+' <span class="muted small">необязательно</span></label><input type="file" accept="image/*" capture="environment" class="hide" id="pf"><button type="button" class="btn full" id="pfb" style="margin-top:6px">Сделать фото</button>'}
+function bindPhoto(sh){var i=q('#pf',sh),b=q('#pfb',sh);if(!i)return;b.onclick=function(){i.click()};i.onchange=function(){if(i.files[0]){sh._photo=i.files[0];b.textContent='Фото выбрано ✓ · заменить'}}}
+function sheet(inner){var d=document.createElement('div');d.className='sheet';d.innerHTML='<div role="dialog" aria-modal="true">'+inner+'</div>';d.onclick=function(e){if(e.target===d)d.remove()};document.body.appendChild(d);var f=d.querySelector('input,button');if(f)f.focus();return d}
+async function shrink(file){try{var bm=await createImageBitmap(file);var s=Math.min(1,1280/Math.max(bm.width,bm.height));var c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return await new Promise(function(r){c.toBlob(r,'image/jpeg',0.72)})}catch(e){return file}}
+async function uploadPhoto(file,meta){
+  var blob=await shrink(file);var id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));
+  var path=S.point+'/'+S.day+'/'+id+'.jpg';
+  var u=await sb.storage.from('photos').upload(path,blob,{contentType:'image/jpeg'});if(u.error)return null;
+  var row=Object.assign({point_id:S.point,day:S.day,path:path,source:'camera',author_id:S.me.id,author_name:S.me.name},meta);
+  var r=await sb.from('photos').insert(row).select('id').single();return r.error?null:r.data.id;
+}
+async function showPhoto(path){var r=await sb.storage.from('photos').createSignedUrl(path,3600);if(r.error)return toast('Фото недоступно');var sh=sheet('<img src="'+esc(r.data.signedUrl)+'" alt="Фото" style="width:100%;border-radius:12px"><button class="btn full" style="margin-top:10px" id="cl">Закрыть</button>');q('#cl',sh).onclick=function(){sh.remove()}}
+
+/* ---------- ежедневная уборка с фото ---------- */
+async function daily(){
+  var r=await sb.from('equipment').select('*').eq('point_id',S.point).lte('active_from',S.day).order('workshop').order('name');
+  var items=(r.data||[]).filter(function(e){return !e.retired_on||e.retired_on>S.day});
+  var ph=await sb.from('photos').select('id,item_id,path,saved_at,author_name').eq('point_id',S.point).eq('day',S.day).is('entry_id',null).is('replaced_by',null).order('saved_at');
+  var by={};(ph.data||[]).forEach(function(x){(by[x.item_id]=by[x.item_id]||[]).push(x)});
+  var groups={};items.forEach(function(e){(groups[e.workshop]=groups[e.workshop]||[]).push(e)});
+  var done=items.filter(function(e){return by[e.id]}).length;
+  var html='<p><b>'+done+' из '+items.length+'</b> с фото · нажмите на оборудование, чтобы сделать снимок</p><input type="file" accept="image/*" capture="environment" class="hide" id="cam">';
+  if(!items.length)html+='<p class="muted">Чек-лист пуст.'+(boss()?' Добавьте оборудование в разделе «Чек-лист».':'')+'</p>';
+  Object.keys(groups).forEach(function(w){html+='<h3 style="margin-top:14px">'+esc(WS[w]||w)+'</h3><div class="tiles">'+groups[w].map(function(e){var n=(by[e.id]||[]).length;return '<button class="tile'+(n?' done':'')+'" data-it="'+e.id+'"><b>'+esc(e.name)+'</b><span class="small muted">'+(n?plural(n,'фото','фото','фото')+' · '+fmtTime(by[e.id][n-1].saved_at):'Нажмите, чтобы снять фото')+'</span>'+(e.example?'<span class="tag o">шаблон</span>':'')+'</button>'}).join('')+'</div>'});
+  q('#jb').innerHTML=html;
+  var cam=q('#cam'),cur=null;
+  cam.onchange=async function(){var f=cam.files[0];if(!f||!cur)return;toast('Загружаем фото…');var e=items.filter(function(x){return x.id===cur})[0];var ok=await uploadPhoto(f,{item_id:e.id,item_name:e.name,workshop:e.workshop});cam.value='';toast(ok?'Фото добавлено':'Фото не загрузилось. Попробуйте ещё раз.');daily();counts()};
+  q('#jb').querySelectorAll('[data-it]').forEach(function(b){b.onclick=function(){cur=b.dataset.it;var list=by[cur]||[];if(!list.length)return cam.click();itemSheet(items.filter(function(x){return x.id===cur})[0],list,function(){cam.click()})}});
+}
+async function itemSheet(e,list,add){
+  var urls=await Promise.all(list.map(function(p){return sb.storage.from('photos').createSignedUrl(p.path,3600).then(function(r){return r.data?r.data.signedUrl:''})}));
+  var sh=sheet('<h2>'+esc(e.name)+'</h2><p class="muted small">'+esc(WS[e.workshop]||e.workshop)+' · '+fmtDay(S.day)+'</p><div class="photos">'+list.map(function(p,i){return '<figure style="margin:0"><img src="'+esc(urls[i])+'" alt="Фото: '+esc(e.name)+'"><figcaption class="small muted">'+esc(p.author_name||'')+' · '+fmtTime(p.saved_at)+'</figcaption></figure>'}).join('')+'</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="cl">Закрыть</button><button class="btn pri" style="flex:1" id="ad">Добавить фото</button></div>');
+  q('#cl',sh).onclick=function(){sh.remove()};q('#ad',sh).onclick=function(){sh.remove();add()};
+}
+
+/* ---------- руководителю ---------- */
+async function staffView(){
+  var B=q('#body');B.innerHTML='<h2 style="margin-top:18px">Сотрудники точки</h2><p class="muted small">Сброс ПИН: сотрудник при следующем входе придумает новый.</p><div id="sb"><p class="muted">Загрузка…</p></div>';
+  var r=await sb.from('staff_points').select('staff_id,workshops,staff(id,name,role,active,pin_set_at)').eq('point_id',S.point);
+  var list=(r.data||[]).filter(function(x){return x.staff}).sort(function(a,b){return a.staff.name.localeCompare(b.staff.name)});
+  var html='<form class="card" id="add"><b>Добавить сотрудника</b><label class="f">Фамилия и имя<input name="name" required></label><button class="btn pri full" style="margin-top:10px">Добавить на эту точку</button></form>';
+  html+=list.map(function(x){var s=x.staff;return '<div class="row"><div><b>'+esc(s.name)+'</b><div class="small muted">'+ROLE[s.role]+(s.active?'':' · отключён')+' · '+(s.pin_set_at?'ПИН задан':'ПИН не задан')+'</div></div><span class="r"><button class="btn" style="min-height:36px;font-size:13px" data-rp="'+s.id+'">Сбросить ПИН</button> <button class="btn" style="min-height:36px;font-size:13px" data-rm="'+s.id+'">Убрать</button></span></div>'}).join('');
+  q('#sb').innerHTML=html;
+  q('#add').onsubmit=async function(ev){ev.preventDefault();var n=this.name.value.trim();if(!n)return;var ins=await sb.from('staff').insert({name:n,role:'employee'}).select('id').single();if(ins.error)return toast('Не удалось добавить');var sp=await sb.from('staff_points').insert({staff_id:ins.data.id,point_id:S.point});toast(sp.error?'Добавлен, но без доступа к точке':'Сотрудник добавлен');staffView()};
+  q('#sb').querySelectorAll('[data-rp]').forEach(function(b){b.onclick=async function(){var r2=await sb.rpc('reset_pin',{sid:b.dataset.rp});toast(r2.data==='OK'?'ПИН сброшен':'Не удалось сбросить');staffView()}});
+  q('#sb').querySelectorAll('[data-rm]').forEach(function(b){b.onclick=async function(){if(!confirmBox('Убрать сотрудника с этой точки?'))return;await sb.from('staff_points').delete().eq('staff_id',b.dataset.rm).eq('point_id',S.point);toast('Доступ к точке снят');staffView()}});
+}
+async function eqView(){
+  var B=q('#body');var p=point();var W=p.workshops||['kitchen'];
+  B.innerHTML='<h2 style="margin-top:18px">Чек-лист уборки</h2><p class="muted small">'+(p.hub?'В хабе у каждого цеха свой список оборудования.':'У ДК один чек-лист.')+'</p><form class="card" id="add"><b>Добавить оборудование</b>'+(W.length>1?'<label class="f">Цех<select name="ws">'+W.map(function(w){return '<option value="'+w+'">'+esc(WS[w]||w)+'</option>'}).join('')+'</select></label>':'')+'<label class="f">Название и номер<input name="name" required placeholder="Например, Плита № 2"></label><button class="btn pri full" style="margin-top:10px">Добавить</button></form><div id="el"><p class="muted">Загрузка…</p></div>';
+  var r=await sb.from('equipment').select('*').eq('point_id',S.point).is('retired_on',null).order('workshop').order('name');
+  q('#el').innerHTML=(r.data||[]).map(function(e){return '<div class="row"><div><b>'+esc(e.name)+'</b><div class="small muted">'+esc(WS[e.workshop]||e.workshop)+(e.example?' · <span class="tag o">шаблон</span>':'')+'</div></div><span class="r">'+(e.example?'<button class="btn" style="min-height:36px;font-size:13px" data-ok="'+e.id+'">Подтвердить</button> ':'')+'<button class="btn" style="min-height:36px;font-size:13px" data-rt="'+e.id+'">Снять</button></span></div>'}).join('')||'<p class="muted">Пунктов пока нет.</p>';
+  q('#add').onsubmit=async function(ev){ev.preventDefault();var ws=this.ws?this.ws.value:W[0];var r2=await sb.from('equipment').insert({point_id:S.point,workshop:ws,name:this.name.value.trim(),active_from:S.day});toast(r2.error?'Не удалось добавить':'Пункт добавлен в чек-лист');eqView()};
+  q('#el').querySelectorAll('[data-ok]').forEach(function(b){b.onclick=async function(){await sb.from('equipment').update({example:false}).eq('id',b.dataset.ok);toast('Позиция подтверждена');eqView()}});
+  q('#el').querySelectorAll('[data-rt]').forEach(function(b){b.onclick=async function(){var t=new Date(Date.parse(today())+864e5).toISOString().slice(0,10);await sb.from('equipment').update({retired_on:t}).eq('id',b.dataset.rt);toast('Пункт снимется с чек-листа завтра');eqView()}});
+}
+async function netView(){
+  var B=q('#body');B.innerHTML='<h2 style="margin-top:18px">Обзор сети · '+fmtDay(S.day)+'</h2><div class="scroll" id="nt"><p class="muted">Загрузка…</p></div>';
+  var r=await sb.from('entries').select('point_id,journal').eq('day',S.day).eq('deleted',false);
+  var ph=await sb.from('photos').select('point_id,item_id').eq('day',S.day).is('entry_id',null).is('replaced_by',null);
+  var c={};(r.data||[]).forEach(function(e){var k=e.point_id+'|'+e.journal;c[k]=(c[k]||0)+1});
+  var d={};(ph.data||[]).forEach(function(x){(d[x.point_id]=d[x.point_id]||{})[x.item_id]=1});
+  q('#nt').innerHTML='<table><thead><tr><th>Точка</th><th>Осмотр</th><th>Холод.</th><th>Бракераж</th><th>Генер.</th><th>Фото уборки</th></tr></thead><tbody>'+S.me.points.map(function(p){return '<tr><td><b>'+esc(p.name)+'</b><br><span class="small muted">'+esc(p.city)+'</span></td>'+['inspection','fridges','quality','general'].map(function(j){var n=c[p.id+'|'+j]||0;return '<td>'+(n?'<span class="tag ok">'+n+'</span>':'—')+'</td>'}).join('')+'<td>'+Object.keys(d[p.id]||{}).length+'</td></tr>'}).join('')+'</tbody></table>';
+}
+function expView(){
+  var B=q('#body');var from=new Date(Date.parse(S.day)-29*864e5).toISOString().slice(0,10);
+  B.innerHTML='<h2 style="margin-top:18px">Выгрузка для проверки</h2><div class="card"><label class="f">Журнал<select id="xj">'+J.filter(function(j){return j.id!=='daily'}).map(function(j){return '<option value="'+j.id+'">'+j.t+'</option>'}).join('')+'</select></label><label class="f">С<input type="date" id="xf" value="'+from+'"></label><label class="f">По<input type="date" id="xt" value="'+S.day+'"></label><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" style="flex:1" id="xcsv">Скачать Excel (CSV)</button><button class="btn" style="flex:1" id="xpr">Печать</button></div></div><div id="xo"></div>';
+  async function load(){var r=await sb.from('entries').select('*').eq('point_id',S.point).eq('journal',q('#xj').value).eq('deleted',false).gte('day',q('#xf').value).lte('day',q('#xt').value).order('day').order('saved_at');var rows=r.data||[];var keys=[];rows.forEach(function(e){Object.keys(e.fields).forEach(function(k){if(k!=='employeeId'&&keys.indexOf(k)<0)keys.push(k)})});return {rows:rows,keys:keys}}
+  q('#xcsv').onclick=async function(){var d=await load();var head=['Дата','Время'].concat(d.keys.map(function(k){return LBL[k]||k})).concat(['Внёс запись']);var lines=[head].concat(d.rows.map(function(e){return [fmtDay(e.day),fmtTime(e.saved_at)].concat(d.keys.map(function(k){return e.fields[k]||''})).concat([e.author_name||''])}));var csv='\ufeff'+lines.map(function(l){return l.map(function(v){return '"'+String(v).replace(/"/g,'""')+'"'}).join(';')}).join('\r\n');var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=point().name+' '+q('#xj').value+' '+q('#xf').value+'_'+q('#xt').value+'.csv';document.body.appendChild(a);a.click();a.remove()};
+  q('#xpr').onclick=async function(){var d=await load();var j=J.filter(function(x){return x.id===q('#xj').value})[0];var w=window.open('','_blank');if(!w)return toast('Разрешите всплывающие окна');w.document.write('<meta charset="utf-8"><title>'+esc(j.t)+'</title><style>body{font:12px Arial;margin:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #999;padding:4px;text-align:left}</style><h2>'+esc(j.t)+'</h2><p>'+esc(point().city+' · '+point().name)+' · '+fmtDay(q('#xf').value)+' — '+fmtDay(q('#xt').value)+'</p><table><tr><th>Дата</th><th>Время</th>'+d.keys.map(function(k){return '<th>'+esc(LBL[k]||k)+'</th>'}).join('')+'<th>Внёс запись</th></tr>'+d.rows.map(function(e){return '<tr><td>'+fmtDay(e.day)+'</td><td>'+fmtTime(e.saved_at)+'</td>'+d.keys.map(function(k){return '<td>'+esc(e.fields[k]||'')+'</td>'}).join('')+'<td>'+esc(e.author_name||'')+'</td></tr>'}).join('')+'</table>');w.document.close();w.print()};
+}
+boot();
+})();
+</script>
 </body></html>
