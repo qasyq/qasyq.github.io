@@ -113,10 +113,32 @@ async function loginCity(){
   var c=sessionStorage.getItem('qj-city')||'';
   $app.innerHTML='<h1>Вход в журналы</h1><p class="muted">Выберите свою точку, найдите себя в списке и введите ПИН.</p>'+
    '<div class="chips" style="margin-top:12px">'+cities.map(function(x){return '<button class="chip" data-c="'+esc(x)+'" aria-pressed="'+(x===c)+'">'+esc(x)+'</button>'}).join('')+'</div>'+
-   '<div id="pl">'+(c?LP.filter(function(p){return p.city===c}).map(function(p){return '<button class="row" data-p="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><span class="r">→</span></button>'}).join(''):'<p class="muted">Сначала выберите город.</p>')+'</div>';
+   '<div id="pl">'+(c?LP.filter(function(p){return p.city===c}).map(function(p){return '<button class="row" data-p="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><span class="r">→</span></button>'}).join('')+'<button class="row" id="unas"><span><b>Ещё нет доступа к точке</b><br><span class="small muted">Если вы уже регистрировались и ждёте шефа</span></span><span class="r">→</span></button>':'<p class="muted">Сначала выберите город.</p>')+'</div>'+
+   '<div class="card" style="margin-top:18px"><b>Впервые здесь?</b><p class="muted small" style="margin:4px 0 10px">Зарегистрируйтесь: укажите фамилию, имя и город. Шеф откроет вам доступ к точке.</p><button class="btn pri full" id="reg">Я новый сотрудник</button></div>';
   $app.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){sessionStorage.setItem('qj-city',b.dataset.c);loginCity()}});
   $app.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){loginRoster(b.dataset.p)}});
+  var u=q('#unas');if(u)u.onclick=function(){loginUnassigned(c)};
+  q('#reg').onclick=function(){regForm(c)};
 }
+async function loginUnassigned(c){
+  $app.innerHTML='<p class="muted">Загрузка…</p>';
+  var r=await sb.rpc('login_unassigned',{c:c});var list=r.data||[];
+  $app.innerHTML='<button class="btn" id="bk">← Точки</button><h1 style="margin-top:12px">Ждут доступа · '+esc(c)+'</h1><p class="muted">Нажмите на своё имя.</p>'+(list.map(function(x){return '<button class="row" data-s="'+x.id+'"><b>'+esc(x.name)+'</b><span class="r">'+(x.has_pin?'ПИН задан':'')+'</span></button>'}).join('')||'<p class="muted">Здесь никого нет.</p>');
+  q('#bk').onclick=loginCity;
+  $app.querySelectorAll('[data-s]').forEach(function(b){b.onclick=function(){var x=list.filter(function(y){return y.id===b.dataset.s})[0];pinPad(x,function(){loginUnassigned(c)},{})}});
+}
+function regForm(c){
+  var cities=[];LP.forEach(function(p){if(cities.indexOf(p.city)<0)cities.push(p.city)});
+  $app.innerHTML='<button class="btn" id="bk">← Назад</button><h1 style="margin-top:12px">Регистрация</h1><p class="muted">Все поля обязательны. После регистрации шеф вашего города откроет доступ к точке.</p>'+
+   '<form id="rf"><label class="f">Фамилия<input name="last" required minlength="2" maxlength="40" autocomplete="family-name"></label><label class="f">Имя<input name="first" required minlength="2" maxlength="40" autocomplete="given-name"></label>'+
+   '<label class="f">Город</label>'+seg('city',cities,c||'')+'<button class="btn pri full" style="margin-top:16px">Дальше — придумать ПИН</button></form>';
+  q('#bk').onclick=loginCity;
+  bindSeg($app);
+  q('#rf').onsubmit=function(ev){ev.preventDefault();var b=q('[data-seg=city] [aria-pressed=true]');if(!b)return toast('Выберите город');
+    var d={first:this.first.value.trim(),last:this.last.value.trim(),city:b.dataset.v};if(d.first.length<2||d.last.length<2)return toast('Укажите фамилию и имя');
+    pinPad({name:d.last+' '+d.first,has_pin:false},function(){regForm(d.city)},{reg:d})};
+}
+function bindSeg(root){root.querySelectorAll('[data-seg]').forEach(function(g){g.querySelectorAll('button').forEach(function(b){b.onclick=function(){g.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true')}})})}
 async function loginRoster(pid){
   var p=LP.filter(function(x){return x.id===pid})[0];
   $app.innerHTML='<p class="muted">Загрузка…</p>';
@@ -125,10 +147,10 @@ async function loginRoster(pid){
    '<label class="f">Поиск<input id="qs" placeholder="Имя"></label><div id="rl"></div>';
   q('#bk').onclick=loginCity;
   function draw(){var s=q('#qs').value.trim().toLowerCase();q('#rl').innerHTML=list.filter(function(x){return !s||x.name.toLowerCase().indexOf(s)>=0}).map(function(x){return '<button class="row" data-s="'+x.id+'"><b>'+esc(x.name)+'</b><span class="r">'+(x.has_pin?'ПИН задан':'<span class="tag o">первый вход</span>')+'</span></button>'}).join('')||'<p class="muted">Никого не нашли. Если вас нет в списке, обратитесь к шефу.</p>';
-   q('#rl').querySelectorAll('[data-s]').forEach(function(b){b.onclick=function(){var x=list.filter(function(y){return y.id===b.dataset.s})[0];pinPad(x,pid)}})}
+   q('#rl').querySelectorAll('[data-s]').forEach(function(b){b.onclick=function(){var x=list.filter(function(y){return y.id===b.dataset.s})[0];pinPad(x,function(){loginRoster(pid)},{pid:pid})}})}
   q('#qs').oninput=draw;draw();
 }
-function pinPad(x,pid){
+function pinPad(x,back,opt){
   var first=!x.has_pin, step=1, a='', b='';
   function view(msg){
     var title=first?(step===1?'Придумайте ПИН из 4 цифр':'Повторите ПИН'):'Введите ПИН';
@@ -136,7 +158,7 @@ function pinPad(x,pid){
     $app.innerHTML='<button class="btn" id="bk">← Список</button><h2 style="margin-top:14px;text-align:center">'+esc(x.name)+'</h2><p class="muted" style="text-align:center">'+title+(first&&step===1?'<br><span class="small">Запомните его — он нужен для входа на любом телефоне.</span>':'')+'</p>'+
      '<div class="pin">'+[0,1,2,3].map(function(i){return '<i class="'+(i<cur.length?'on':'')+'"></i>'}).join('')+'</div>'+
      '<div class="pad">'+[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(function(k){return k===''?'<span></span>':'<button data-k="'+k+'" aria-label="'+(k==='⌫'?'Стереть':k)+'">'+k+'</button>'}).join('')+'</div>'+(msg?'<p class="err">'+esc(msg)+'</p>':'');
-    q('#bk').onclick=function(){loginRoster(pid)};
+    q('#bk').onclick=back;
     $app.querySelectorAll('[data-k]').forEach(function(btn){btn.onclick=function(){press(btn.dataset.k)}});
   }
   async function press(k){
@@ -147,9 +169,10 @@ function pinPad(x,pid){
     if(step===2&&b.length===4){if(a!==b){a='';b='';step=1;return view('ПИН не совпал. Придумайте заново.')} return go(a)}
   }
   async function go(pin){
-    var r=await sb.rpc('login',{sid:x.id,pin:pin});
+    var r=opt.reg?await sb.rpc('register',{first:opt.reg.first,last:opt.reg.last,c:opt.reg.city,pin:pin}):await sb.rpc('login',{sid:x.id,pin:pin});
     var res=r.error?('ERR '+r.error.message):r.data;
-    if(res==='OK'){try{localStorage.setItem('qj-point',pid)}catch(e){} return boot()}
+    if(res==='OK'){try{if(opt.pid)localStorage.setItem('qj-point',opt.pid)}catch(e){} return boot()}
+    if(res==='ALREADY'){toast('С этого телефона уже регистрировались. Войдите через «Ещё нет доступа к точке».');return loginCity()}
     a='';b='';step=1;
     view(res==='WRONG'?'Неверный ПИН':res==='LOCKED'?'Слишком много попыток. Подождите 15 минут или попросите шефа сбросить ПИН.':'Не получилось войти: '+res);
   }
@@ -158,7 +181,7 @@ function pinPad(x,pid){
 
 /* ---------- главный экран ---------- */
 function render(){
-  if(!S.point){$app.innerHTML='<div class="card"><h2>Нет доступа к точкам</h2><p class="muted">Попросите шефа открыть вам доступ.</p><button class="btn" id="lo">Выйти</button></div>';q('#lo').onclick=logout;return}
+  if(!S.point){$app.innerHTML='<div class="card"><h2>'+esc(S.me.name)+', вы в системе</h2><p class="muted">Доступа к точке пока нет. Попросите шефа или управляющего вашего города открыть доступ: в разделе «Сотрудники» вы появитесь в списке «Ждут доступа».</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" id="rf">Проверить доступ</button><button class="btn" id="lo">Выйти</button></div></div>';q('#lo').onclick=logout;q('#rf').onclick=boot;return}
   var p=point();
   var tabs=J.map(function(j){return '<button class="jt" data-j="'+j.id+'" aria-pressed="'+(S.view==='j'&&S.j===j.id)+'"><b>'+j.s+'</b><span id="cnt-'+j.id+'">…</span></button>'}).join('');
   if(boss()) tabs+='<button class="jt" data-v="staff" aria-pressed="'+(S.view==='staff')+'"><b>Сотрудники</b><span>ПИН и доступ</span></button><button class="jt" data-v="eq" aria-pressed="'+(S.view==='eq')+'"><b>Чек-лист</b><span>Оборудование</span></button><button class="jt" data-v="net" aria-pressed="'+(S.view==='net')+'"><b>Обзор сети</b><span>Все точки</span></button><button class="jt" data-v="exp" aria-pressed="'+(S.view==='exp')+'"><b>Выгрузка</b><span>Для проверки</span></button>';
@@ -311,14 +334,28 @@ async function itemSheet(e,list,add){
 }
 
 /* ---------- руководителю ---------- */
+async function pointsSheet(s){
+  var city=point().city;var pts=S.me.points.filter(function(p){return p.city===city});
+  var r=await sb.from('staff_points').select('point_id').eq('staff_id',s.id);var have={};(r.data||[]).forEach(function(x){have[x.point_id]=1});
+  var sh=sheet('<h2>Точки сотрудника</h2><p class="muted small">'+esc(s.name)+' · '+esc(city)+'. Отметьте точки, где сотрудник работает.</p>'+pts.map(function(p){return '<label class="row"><input type="checkbox" data-pp="'+esc(p.id)+'"'+(have[p.id]?' checked':'')+' style="width:22px;height:22px;flex:none"><b>'+esc(p.name)+'</b><span class="r">'+(p.hub?'Цех / хаб':'ДК')+'</span></label>'}).join('')+'<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="cl">Отмена</button><button class="btn pri" style="flex:1" id="svp">Сохранить</button></div>');
+  q('#cl',sh).onclick=function(){sh.remove()};
+  q('#svp',sh).onclick=async function(){var add=[],del=[];sh.querySelectorAll('[data-pp]').forEach(function(c){var id=c.dataset.pp;if(c.checked&&!have[id])add.push({staff_id:s.id,point_id:id});if(!c.checked&&have[id])del.push(id)});
+    if(add.length){var a=await sb.from('staff_points').insert(add);if(a.error)return toast('Не удалось сохранить')}
+    if(del.length){var d=await sb.from('staff_points').delete().eq('staff_id',s.id).in('point_id',del);if(d.error)return toast('Не удалось сохранить')}
+    sh.remove();toast('Доступ обновлён');staffView()};
+}
 async function staffView(){
   var B=q('#body');B.innerHTML='<h2 style="margin-top:18px">Сотрудники точки</h2><p class="muted small">Сброс ПИН: сотрудник при следующем входе придумает новый.</p><div id="sb"><p class="muted">Загрузка…</p></div>';
   var r=await sb.from('staff_points').select('staff_id,workshops,staff(id,name,role,active,pin_set_at)').eq('point_id',S.point);
   var list=(r.data||[]).filter(function(x){return x.staff}).sort(function(a,b){return a.staff.name.localeCompare(b.staff.name)});
   var html='<form class="card" id="add"><b>Добавить сотрудника</b><label class="f">Фамилия и имя<input name="name" required></label><button class="btn pri full" style="margin-top:10px">Добавить на эту точку</button></form>';
-  html+=list.map(function(x){var s=x.staff;return '<div class="row"><div><b>'+esc(s.name)+'</b><div class="small muted">'+ROLE[s.role]+(s.active?'':' · отключён')+' · '+(s.pin_set_at?'ПИН задан':'ПИН не задан')+'</div></div><span class="r"><button class="btn" style="min-height:36px;font-size:13px" data-rp="'+s.id+'">Сбросить ПИН</button> <button class="btn" style="min-height:36px;font-size:13px" data-rm="'+s.id+'">Убрать</button></span></div>'}).join('');
+  html+=list.map(function(x){var s=x.staff;return '<div class="row"><div><b>'+esc(s.name)+'</b><div class="small muted">'+ROLE[s.role]+(s.active?'':' · отключён')+' · '+(s.pin_set_at?'ПИН задан':'ПИН не задан')+'</div></div><span class="r"><button class="btn" style="min-height:36px;font-size:13px" data-pt="'+s.id+'">Точки</button> <button class="btn" style="min-height:36px;font-size:13px" data-rp="'+s.id+'">Сбросить ПИН</button> <button class="btn" style="min-height:36px;font-size:13px" data-rm="'+s.id+'">Убрать</button></span></div>'}).join('');
+  var pend=await sb.rpc('pending_staff',{c:point().city});var pl=pend.data||[];
+  if(pl.length)html='<div class="card" style="border-color:var(--o)"><b>Ждут доступа · '+esc(point().city)+'</b><div class="small muted">Новые сотрудники зарегистрировались сами. Отметьте их точки.</div>'+pl.map(function(x){return '<div class="row"><div><b>'+esc(x.name)+'</b><div class="small muted">с '+fmtDay(new Date(Date.parse(x.created_at)+5*3600e3).toISOString().slice(0,10))+'</div></div><span class="r"><button class="btn pri" style="min-height:36px;font-size:13px" data-pn="'+x.id+'">Дать доступ</button></span></div>'}).join('')+'</div>'+html;
   q('#sb').innerHTML=html;
-  q('#add').onsubmit=async function(ev){ev.preventDefault();var n=this.name.value.trim();if(!n)return;var ins=await sb.from('staff').insert({name:n,role:'employee'}).select('id').single();if(ins.error)return toast('Не удалось добавить');var sp=await sb.from('staff_points').insert({staff_id:ins.data.id,point_id:S.point});toast(sp.error?'Добавлен, но без доступа к точке':'Сотрудник добавлен');staffView()};
+  q('#sb').querySelectorAll('[data-pn]').forEach(function(b){b.onclick=function(){var x=pl.filter(function(y){return y.id===b.dataset.pn})[0];pointsSheet(x)}});
+  q('#add').onsubmit=async function(ev){ev.preventDefault();var n=this.name.value.trim();if(!n)return;var ins=await sb.from('staff').insert({name:n,role:'employee'}).select('id').single();if(ins.error)return toast('Не удалось добавить');var sp=await sb.from('staff_points').insert({staff_id:ins.data.id,point_id:S.point});toast(sp.error?'Добавлен, но без доступа к точке':'Сотрудник добавлен');await staffView();pointsSheet({id:ins.data.id,name:n})};
+  q('#sb').querySelectorAll('[data-pt]').forEach(function(b){b.onclick=function(){var x=list.filter(function(y){return y.staff.id===b.dataset.pt})[0];pointsSheet(x.staff)}});
   q('#sb').querySelectorAll('[data-rp]').forEach(function(b){b.onclick=async function(){var r2=await sb.rpc('reset_pin',{sid:b.dataset.rp});toast(r2.data==='OK'?'ПИН сброшен':'Не удалось сбросить');staffView()}});
   q('#sb').querySelectorAll('[data-rm]').forEach(function(b){b.onclick=async function(){if(!confirmBox('Убрать сотрудника с этой точки?'))return;await sb.from('staff_points').delete().eq('staff_id',b.dataset.rm).eq('point_id',S.point);toast('Доступ к точке снят');staffView()}});
 }
