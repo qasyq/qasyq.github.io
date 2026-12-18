@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Manrope;font-weight:700;src:url(file://{{FONTS}}/manrope/files/manrope-cyrillic-700-normal.woff2)}
+@font-face{font-family:Manrope;font-weight:800;src:url(file://{{FONTS}}/manrope/files/manrope-cyrillic-800-normal.woff2)}
+@font-face{font-family:Inter;font-weight:400;src:url(file://{{FONTS}}/inter/files/inter-cyrillic-400-normal.woff2)}
+@font-face{font-family:Inter;font-weight:400;src:url(file://{{FONTS}}/inter/files/inter-latin-400-normal.woff2);unicode-range:U+0000-00FF}
+@font-face{font-family:Inter;font-weight:600;src:url(file://{{FONTS}}/inter/files/inter-cyrillic-600-normal.woff2)}
+@font-face{font-family:Inter;font-weight:600;src:url(file://{{FONTS}}/inter/files/inter-latin-600-normal.woff2);unicode-range:U+0000-00FF}
+@font-face{font-family:Inter;font-weight:700;src:url(file://{{FONTS}}/inter/files/inter-cyrillic-700-normal.woff2)}
+@font-face{font-family:Inter;font-weight:700;src:url(file://{{FONTS}}/inter/files/inter-latin-700-normal.woff2);unicode-range:U+0000-00FF}
+@font-face{font-family:Manrope;font-weight:700;src:url(file://{{FONTS}}/manrope/files/manrope-latin-700-normal.woff2);unicode-range:U+0000-00FF}
+@font-face{font-family:Manrope;font-weight:800;src:url(file://{{FONTS}}/manrope/files/manrope-latin-800-normal.woff2);unicode-range:U+0000-00FF}
+@page{size:210mm 148mm;margin:0}
+*{box-sizing:border-box;margin:0}
+:root{--o:#F57C00;--ink:#1a1a1a;--mut:#6b6b66;--line:#e6e3dc;--paper:#f7f5f0;--soft:#fff3e0}
+body{width:210mm;height:148mm;overflow:hidden;background:var(--paper);color:var(--ink);font:9.5pt/1.3 Inter,Arial,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:5mm;background:var(--o);padding:3.2mm 7mm}
+header img{height:9mm}
+header .t{flex:1}
+header h1{font:800 21pt/1 Manrope,Inter,sans-serif;letter-spacing:.01em}
+header .k{font:700 7.5pt Manrope,Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#3d2200;margin-top:1.2mm}
+header .tag{font:800 8pt Manrope,Inter,sans-serif;background:var(--ink);color:#fff;border-radius:2mm;padding:1.6mm 3mm;text-transform:uppercase;letter-spacing:.06em}
+main{align-items:start;display:grid;grid-template-columns:86mm 1fr;gap:5mm;padding:5mm 7mm 0}
+.ph{position:relative;border-radius:3mm;overflow:hidden;background:#fff}
+.ph img{display:block;width:100%;height:38mm;object-fit:cover}
+.ph b{position:absolute;left:3mm;top:3mm;font:800 6.8pt Manrope,sans-serif;text-transform:uppercase;letter-spacing:.07em;background:var(--ink);color:#fff;border-radius:1.5mm;padding:1.2mm 2.2mm}
+.ph p{font-size:7.4pt;color:var(--mut);padding:1.8mm 3mm 2mm;line-height:1.28}
+.ph p em{font-style:normal;color:#b34a00;font-weight:600}
+.cmp{background:#fff;border-radius:3mm;padding:3.2mm 4.5mm;display:flex;flex-direction:column}
+h2{font:800 9pt Manrope,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:#b35a00;margin-bottom:1.5mm}
+table{width:100%;border-collapse:collapse}
+td{padding:.9mm 0;line-height:1.2;border-bottom:1px solid var(--line);font-size:10pt}
+td:last-child{text-align:right;font:800 12pt Manrope,sans-serif;white-space:nowrap;padding-left:3mm}
+td small{display:block;color:var(--mut);font-size:7pt;margin-top:0;line-height:1.15}
+tr.box td{color:var(--mut);font-size:9pt}tr.box td:last-child{font-size:10pt;color:var(--ink)}
+.out{margin-top:1.6mm;display:flex;justify-content:space-between;align-items:center;background:var(--soft);border-radius:2mm;padding:2.6mm 3.5mm}
+.out span small{display:block;font:600 7pt Inter,sans-serif;text-transform:none;letter-spacing:0;color:var(--mut);margin-top:.4mm}
+.out span{font:800 8pt Manrope,sans-serif;text-transform:uppercase;letter-spacing:.06em}
+.out strong{font:800 15pt Manrope,sans-serif;color:#b35a00}
+.steps{flex:1;display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;padding:3.5mm 7mm 0}
+.st{background:#fff;border-radius:3mm;padding:2.6mm 3mm;display:flex;flex-direction:column;gap:1.6mm}
+.st .h{display:flex;gap:2.2mm;align-items:flex-start}
+.st svg{display:block;width:100%;height:15mm;margin-top:auto}
+.st i{flex:none;width:6.4mm;height:6.4mm;border-radius:50%;background:var(--o);font:800 9pt/6.4mm Manrope,sans-serif;text-align:center;font-style:normal}
+.st div{font-size:8.6pt;line-height:1.28}
+.st b{font-weight:700}
+footer{display:flex;align-items:center;gap:3.5mm;margin:3mm 7mm 4mm;background:var(--ink);color:#fff;border-radius:3mm;padding:2.6mm 3.5mm}
+footer b{flex:none;font:800 7.5pt Manrope,sans-serif;text-transform:uppercase;letter-spacing:.07em;background:var(--o);color:var(--ink);border-radius:1.5mm;padding:1.3mm 2.4mm}
+footer p{font-size:8pt;line-height:1.3}
+</style></head><body>
