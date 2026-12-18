@@ -145,6 +145,10 @@ def cards_page(t):
     t = re.sub(r'<a class="full-base-button".*?</a>', '', t, count=1, flags=re.S)
     t = re.sub(r'(<span class="document-total"><strong>)\d+', lambda m: m.group(1) + str(len(shown)), t, count=1)
     t = re.sub(r'<p class="page-description">.*?</p>', '<p class="page-description">Новые блюда этой и следующей недели по ротации и блюда, которые продаются сейчас. Формат — половина листа А4: фото, состав, шаги сборки и контроль выхода. Гарнир кладём, только если он пробит в заказе.</p>', t, count=1, flags=re.S)
+    # при ҚАЗ открываем казахскую версию карточки (photo-…-kk.pdf)
+    t = t.replace('</body>', "<script>document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a.recipe-button');"
+                  "if(!a||!window.qasyqLang||qasyqLang.get()!=='kk')return;var h=a.getAttribute('href')||'';if(!/\\.pdf$/.test(h))return;"
+                  "e.preventDefault();window.open(a.href.replace(/\\.pdf$/,'-kk.pdf'),'_blank','noopener');});</script></body>", 1)
     return t
 
 shutil.rmtree(OUT, ignore_errors=True)
