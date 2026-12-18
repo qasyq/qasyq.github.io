@@ -189,9 +189,11 @@ def build(i, it):
     kind = 'bag' if 'Пакет' in tara else ('dessert' if 'десерт' in tara else ('soup' if sec == 'Супы' or '500' in tara else 'box'))
     hot = not (sec == 'Салаты' or name in COLD or kind == 'bag')
     comps = []
-    for n, q in it['comp']:
+    for row in it['comp']:
+        n, q = row[0], row[1]
         v, u = qty(q)
         comps.append({'n': nice(n), 'v': v, 'u': u, 'raw': q})
+        if len(row) > 2 and row[2]: comps[-1]['cut'] = row[2]   # нарезка из исходной ТТК
     # сливки — смешаны на станции
     cream = [c for c in comps if 'сливки' in c['n'].lower()]
     note_cream = ''
@@ -277,6 +279,7 @@ def build(i, it):
     rows = ''
     for c in [main] + [x for x in body if x is not main] + toppings:
         sub = f'<small>{html.escape(c["sub"])}</small>' if 'sub' in c else ''
+        if c.get('cut'): sub += f'<small class="cut">{html.escape(c["cut"])}</small>'
         rows += f'<tr><td>{html.escape(c["n"])}{sub}</td><td>{q(c)}</td></tr>'
     for t in taras: rows += f'<tr class="box"><td>Тара: {html.escape(t)}</td><td>1 шт.</td></tr>'
     if garn: rows += '<tr class="box"><td>Гарнир, если пробит: в этот же бокс<small>рис отварной ПФ 170 г · макароны перья ПФ 130 г</small></td><td>170 / 130 г</td></tr>'
