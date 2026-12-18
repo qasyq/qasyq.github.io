@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 1 * * *'   # каждый день в 06:17 по Алматы: сверка папки правовых документов и ротации
 permissions:
   contents: read
   pages: write
