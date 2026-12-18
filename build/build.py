@@ -100,6 +100,8 @@ for f in ('kb-192.png', 'kb-512.png'):
 os.makedirs(os.path.join(OUT, 'journals'), exist_ok=True)
 wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD))
 open(os.path.join(OUT, '.nojekyll'), 'w').close()
+os.makedirs(os.path.join(OUT, 'i18n'), exist_ok=True)
+shutil.copy2(os.path.join(SRC, 'kk.json'), os.path.join(OUT, 'i18n', 'kk.json'))
 
 # --- картинка для превью ссылки (og.svg -> og.png в деплое через rsvg-convert) ---
 og = rd(os.path.join(SRC, 'og.svg'))
