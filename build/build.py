@@ -143,6 +143,9 @@ def cards_page(t):
     if i < 0 or j < i: print('WARN: photo-cards page layout changed'); return t
     t = t[:i] + html_ + t[j:]
     t = re.sub(r'<a class="full-base-button".*?</a>', '', t, count=1, flags=re.S)
+    allbtn = ('<p class="all-cards" style="margin:0 0 18px"><a class="recipe-button all-cards-button" href="/assets/iiko-current/photo-all.pdf" target="_blank" rel="noopener noreferrer" '
+              'style="display:inline-flex;max-width:460px;background:#F57C00;color:#1a1a1a;font-weight:700"><span>Все карточки одним файлом · PDF, 2 карточки на листе А4</span></a></p>')
+    t = t.replace('<section class="photo-category"', allbtn + '<section class="photo-category"', 1)
     t = re.sub(r'(<span class="document-total"><strong>)\d+', lambda m: m.group(1) + str(len(shown)), t, count=1)
     t = re.sub(r'<p class="page-description">.*?</p>', '<p class="page-description">Новые блюда этой и следующей недели по ротации и блюда, которые продаются сейчас. Формат — половина листа А4: фото, состав, шаги сборки и контроль выхода. Гарнир кладём, только если он пробит в заказе.</p>', t, count=1, flags=re.S)
     # при ҚАЗ открываем казахскую версию карточки (photo-…-kk.pdf)
