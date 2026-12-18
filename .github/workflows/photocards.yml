@@ -1,0 +1,37 @@
+name: photocards
+# Пересобирает фотокарточки отдачи (PDF, половина листа А4) по шаблону и выкладывает портал.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Номера карточек через пробел (пусто — все)'
+        required: false
+        default: ''
+permissions:
+  contents: write
+  actions: write
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Инструменты
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+          pip install --quiet pillow playwright
+          python -m playwright install --with-deps chromium
+          mkdir -p /tmp/fonts && cd /tmp/fonts
+          for p in manrope inter; do npm pack @fontsource/$p@5 >/dev/null; mkdir -p $p; tar xzf fontsource-$p-*.tgz -C $p --strip-components=1; done
+      - name: Собрать карточки
+        run: python3 build/cards/gen.py ${{ github.event.inputs.only }}
+      - name: Сохранить
+        run: |
+          git config user.name "qasyq-bot"
+          git config user.email "qasyq-bot@users.noreply.github.com"
+          git add -A mirror/qasyq-knowledge/assets/iiko-current build/cards/src
+          git diff --cached --quiet || git commit -m "Фотокарточки отдачи пересобраны"
+          git push
+      - name: Выложить портал
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
