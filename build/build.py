@@ -36,6 +36,38 @@ def common(t, title_section):
         t = t.replace('<main', HEAD + bar + '<main', 1)
     return t
 
+# --- Документы Google Drive открываются внутри портала: /kb/doc/?k=вид&id=ID&n=название&l=язык ---
+from urllib.parse import quote
+from html import unescape
+CUR = ['']
+GLINK = re.compile(r'<a ([^>]*?)href="(https://(?:docs|drive)\.google\.com/[^"]+)"([^>]*)>')
+def attr(s, name):
+    m = re.search(name + r'="([^"]*)"', s)
+    return unescape(m.group(1)) if m else ''
+def to_viewer(m):
+    pre, url, post = m.group(1), unescape(m.group(2)), m.group(3)
+    allattrs = pre + ' ' + post
+    if '/folders/' in url:
+        kind, mid = 'folder', re.search(r'/folders/([\w-]+)', url)
+    else:
+        mid = re.search(r'/d/([\w-]+)', url) or re.search(r'[?&]id=([\w-]+)', url)
+        office = 'rtpof=true' in url
+        kind = 'file' if (office or 'drive.google.com' in url) else ('sheet' if '/spreadsheets/' in url else ('doc' if '/document/' in url else 'file'))
+    if not mid:
+        return m.group(0)
+    title = attr(allattrs, 'title')
+    label = re.split(r'\s+[—–-]\s+(?:открыть|PDF|XLSX|DOCX|Google)|,\s*открыть', attr(allattrs, 'aria-label'))[0].strip()
+    name = label or re.sub(r'\.(pdf|xlsx|docx)$', '', title, flags=re.I)
+    fn = (title or label).lower()
+    lang = '' if (kind == 'folder' or not CUR[0].startswith('legal')) else ('kz' if re.search(r'(^|[^a-zа-я])(kz|каз)([^a-zа-я]|$)', fn) else 'ru')
+    href = BASE + '/kb/doc/?k=' + kind + '&amp;id=' + mid.group(1) + ('&amp;n=' + quote(name) if name else '') + ('&amp;l=' + lang if lang else '')
+    rest = re.sub(r'\s*(target|rel)="[^"]*"', '', pre + post)
+    rest = rest.replace('открыть в новой вкладке', 'открыть').replace('открыть документ в новой вкладке', 'открыть документ')
+    return '<a ' + rest.strip() + ' href="' + href + '">'
+NEWTAB = [('Документы открываются в новой вкладке. Этот раздел остаётся под рукой.', 'Документы открываются прямо в портале: их можно читать и скачивать.'),
+          (' открываются в новой вкладке', ' открываются прямо в портале'), (' открывается в новой вкладке', ' открывается прямо в портале'),
+          (', открыть в новой вкладке', ', открыть'), (' в новой вкладке', '')]
+
 shutil.rmtree(OUT, ignore_errors=True)
 os.makedirs(OUT)
 
@@ -57,6 +89,10 @@ for src in glob.glob(KB + '/**/*', recursive=True):
     t = t.replace(OLD_KB, '').replace(OLD_ML, BASE + '/bank')
     t = re.sub(r'((?:href|src)=")/(?!/)', r'\1' + BASE + '/kb/', t)
     t = re.sub(r'(url\(["\']?)/(?!/)', r'\1' + BASE + '/kb/', t)
+    CUR[0] = rel
+    t = GLINK.sub(to_viewer, t)
+    for a, b in NEWTAB:
+        t = t.replace(a, b)
     sec = 'dishes' if rel.startswith('assets/') else rel.split('/')[0]
     t = common(t, 'База знаний' + (' · ' + SECTION[sec] if sec in SECTION else ''))
     wr(dst, t)
@@ -99,9 +135,13 @@ for f in ('kb-192.png', 'kb-512.png'):
     shutil.copy2(os.path.join(KB, 'assets', f), os.path.join(OUT, f.replace('kb-', 'icon-')))
 os.makedirs(os.path.join(OUT, 'journals'), exist_ok=True)
 wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD))
+wr(os.path.join(OUT, 'kb/doc/index.html'), sub(None, rd(os.path.join(SRC, 'doc.html'))).replace('{{HEAD}}', HEAD))
 open(os.path.join(OUT, '.nojekyll'), 'w').close()
 os.makedirs(os.path.join(OUT, 'i18n'), exist_ok=True)
-shutil.copy2(os.path.join(SRC, 'kk.json'), os.path.join(OUT, 'i18n', 'kk.json'))
+KK = json.load(open(os.path.join(SRC, 'kk.json'), encoding='utf-8'))
+for extra in sorted(glob.glob(os.path.join(SRC, 'kk-*.json'))):   # дополнения словаря (новые тексты)
+    KK.update(json.load(open(extra, encoding='utf-8')))
+wr(os.path.join(OUT, 'i18n', 'kk.json'), json.dumps(KK, ensure_ascii=False, separators=(',', ':')))
 
 # --- картинка для превью ссылки (og.svg -> og.png в деплое через rsvg-convert) ---
 og = rd(os.path.join(SRC, 'og.svg'))
