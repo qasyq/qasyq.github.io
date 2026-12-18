@@ -85,7 +85,25 @@
     var w = document.createElement('div'); w.className = 'qp-lang'; w.setAttribute('data-noi18n', ''); w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Тіл / Язык');
     w.innerHTML = '<button type="button" data-l="ru">РУС</button><button type="button" data-l="kk">ҚАЗ</button>';
     w.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) set(b.dataset.l); });
-    bar.appendChild(w); paint();
+    bar.appendChild(w); paint(); refreshBtn();
+  }
+  // кнопка «Обновить»: берём страницу из сети мимо кэша и перезагружаем
+  function refreshBtn() {
+    var bar = document.querySelector('.qp-bar'); if (!bar || bar.querySelector('.qp-rf')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'qp-rf'; b.title = 'Обновить'; b.setAttribute('aria-label', 'Обновить');
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
+    b.addEventListener('click', function () {
+      if (b.classList.contains('on')) return; b.classList.add('on');
+      var go = function () { location.reload(); };
+      var t = setTimeout(go, 8000);
+      var jobs = [fetch(location.href, { cache: 'reload' }).catch(function () {})];
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) jobs.push(navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).catch(function () {}));
+      Promise.all(jobs).then(function () { clearTimeout(t); go(); });
+    });
+    var lg = bar.querySelector('.qp-lang'); bar.insertBefore(b, lg || null);
+    if (!document.getElementById('qp-rf-css')) { var st = document.createElement('style'); st.id = 'qp-rf-css';
+      st.textContent = '.qp-rf{margin-left:auto;flex:none;display:inline-grid;place-items:center;width:36px;height:34px;border:1px solid #555;border-radius:9px;background:transparent;color:#d6d6cf;cursor:pointer;padding:0}.qp-rf:hover{color:#fff;border-color:#888}.qp-rf:focus-visible{outline:3px solid #F57C00;outline-offset:2px}.qp-rf~.qp-lang{margin-left:8px}.qp-rf.on svg{animation:qprf .8s linear infinite}@keyframes qprf{to{transform:rotate(360deg)}}';
+      document.head.appendChild(st); }
   }
   window.qasyqLang = { get: function () { return lang; }, set: set, t: function (s) { return lang === 'kk' && DICT ? (tr(s) || s) : s; } };
   function start() {
