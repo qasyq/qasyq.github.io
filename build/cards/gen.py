@@ -341,6 +341,7 @@ def build(i, it, lang='ru'):
     if KZ: doc = doc.replace(' шт.<', ' дана<').replace(' шт.)', ' дана)').replace('<html lang="ru">', '<html lang="kk">')
     return doc, {'name': name, 'exact': exact, 'photo': bool(p), 'garn': garn, 'out': out, 'steps': n, 'file': it['file'].replace('.pdf', '-kk.pdf') if KZ else it['file']}
 
+ALL = False
 async def render(jobs):
     from playwright.async_api import async_playwright
     async with async_playwright() as pw:
@@ -359,9 +360,11 @@ async def render(jobs):
             else:
                 await pg.evaluate("document.body.style.height='148mm'")
             meta['zoom'] = round(z, 2)
+            meta['html'] = await pg.content()
             pdf = os.path.join(KB, meta['file'])
             await pg.pdf(path=pdf, width='210mm', height='148mm', print_background=True)
             meta['overflow'] = h > 562; meta['pdf'] = pdf; res.append(meta)
+        if ALL: await merge_all(pg, res)
         await b.close(); return res
 
 # ---------- общий файл: все показанные карточки, по 2 на лист А4 ----------
@@ -371,30 +374,28 @@ def shown_order():
     cats = sorted({x['cat'] for x in shown if x['cat'].startswith('Новые блюда')}) + [k for k in CAT_FIXED if any(x['cat'] == k for x in shown)]
     cats += sorted({x['cat'] for x in shown} - set(cats))
     return [x for k in cats for x in shown if x['cat'] == k]
-def merge_all():
-    try: from pypdf import PdfReader, PdfWriter, PageObject, Transformation
-    except ImportError:
-        subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'pypdf'], check=False)
-        from pypdf import PdfReader, PdfWriter, PageObject, Transformation
-    W, H, CH = 595.28, 841.89, 419.53
+async def merge_all(pg, res):
+    """общий файл: все карточки страницы, по 2 на лист А4 (через браузер — надёжно открывается везде)"""
+    order = [x['file'] for x in shown_order()]
     for suf in ('', '-kk'):
-        files = [os.path.join(KB, x['file'].replace('.pdf', suf + '.pdf')) for x in shown_order()]
-        files = [f for f in files if os.path.exists(f)]
-        if not files: continue
-        w = PdfWriter()
-        for k in range(0, len(files), 2):
-            page = PageObject.create_blank_page(width=W, height=H)
-            for j, f in enumerate(files[k:k + 2]):
-                page.merge_transformed_page(PdfReader(f).pages[0], Transformation().translate(0, H - CH - 0.7 if j == 0 else 0.7))
-            w.add_page(page)
-        try: w.compress_identical_objects()
-        except Exception: pass
+        by = {m['file']: m['html'] for m in res if m.get('html') and m['file'].endswith(suf + '.pdf') and (suf or not m['file'].endswith('-kk.pdf'))}
+        docs = [by[f.replace('.pdf', suf + '.pdf')] for f in order if f.replace('.pdf', suf + '.pdf') in by]
+        if not docs: continue
+        fr = lambda d: f'<iframe srcdoc="{html.escape(d, quote=True)}"></iframe>'
+        body = ''.join('<div class="p">' + fr(docs[k]) + ('<i></i>' + fr(docs[k + 1]) if k + 1 < len(docs) else '') + '</div>' for k in range(0, len(docs), 2))
+        doc = ('<!doctype html><html><head><meta charset="utf-8"><style>@page{size:210mm 297mm;margin:0}*{margin:0}'
+               '.p{width:210mm;height:297mm;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;break-after:page;overflow:hidden}'
+               'iframe{border:0;width:210mm;height:148mm;display:block;flex:none}i{display:block;width:200mm;height:0;border-top:.3mm dashed #c8c3b8;margin:.25mm 0}</style></head><body>' + body + '</body></html>')
+        hp = f'{TMP}/html/all{suf}.html'; open(hp, 'w').write(doc)
+        await pg.set_viewport_size({'width': 794, 'height': 1123})
+        await pg.goto('file://' + hp); await pg.wait_for_timeout(1500)
         out = os.path.join(KB, 'assets', 'iiko-current', 'photo-all' + suf + '.pdf')
-        with open(out, 'wb') as fh: w.write(fh)
-        print('merged', len(files), '->', out)
+        await pg.pdf(path=out, width='210mm', height='297mm', print_background=True)
+        print('merged', len(docs), '->', out)
 
 if __name__ == '__main__':
     import sys
+    ALL = len(sys.argv) < 2   # общий файл собираем только при полной пересборке
     sel = [int(x) for x in sys.argv[1:]] or [i for i, x in enumerate(D) if x.get('cat')]   # по умолчанию — только карточки, которые показываем
     jobs = []
     for i in sel:
@@ -402,6 +403,6 @@ if __name__ == '__main__':
         if os.environ.get('CARDS_KK', '1') == '1':
             doc, meta = build(i, D[i], 'kk'); jobs.append((f'{i}k', doc, meta))
     res = asyncio.run(render(jobs))
+    for r in res: r.pop('html', None)
     json.dump(res, open(os.path.join(TMP, 'result.json'), 'w'), ensure_ascii=False, indent=1)
-    merge_all()
     for r in res: print(r['name'], '|', r['out'], '| exact' if r['exact'] else '| PCS', '| photo' if r['photo'] else '| nophoto', '| OVERFLOW' if r['overflow'] else '', r.get('zoom'))
