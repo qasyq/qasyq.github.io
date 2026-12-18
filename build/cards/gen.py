@@ -21,6 +21,26 @@ td{font-size:9.6pt}
 .mth{margin:3mm 7mm 0;padding:2mm 3mm;border:1px solid #e4dfd4;border-radius:2.5mm;background:#fff}.mth h3{margin:0 0 .8mm;font:800 7pt Manrope,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#F57C00}.mth p{margin:.5mm 0 0;font:400 7.4pt/1.3 Inter,sans-serif;color:#333}.mth b{font-weight:700}
 .cmp.dense td{padding:.45mm 0;font-size:8.4pt}.cmp.dense td:last-child{font-size:9.5pt}.cmp.dense td small{font-size:6.4pt}.cmp.dense .out{padding:1.6mm 3mm;margin-top:1.2mm}.cmp.dense .out strong{font-size:12pt}
 '''
+# ---------- казахский ----------
+KK = {}
+for _f in (os.path.join(HERE, '..', 'kk.json'), os.path.join(HERE, '..', 'kk-extra.json'), os.path.join(HERE, 'kk-cards.json')):
+    try: KK.update(json.load(open(_f, encoding='utf-8')))
+    except Exception: pass
+def kz(s):
+    """казахский вариант строки; если перевода нет — русский"""
+    if not s: return s
+    if s in KK: return KK[s].replace('ЖФ', 'ПФ')
+    t = s[:1].upper() + s[1:]
+    if t in KK: v = KK[t].replace('ЖФ', 'ПФ'); return v[:1].lower() + v[1:] if s[:1].islower() else v
+    m = re.match(r'^(.*?)\s*ПФ(\s*\(новый\))?$', s, flags=re.I)
+    if m:
+        b = kz(m.group(1))
+        if b != m.group(1): return b + ' ПФ' + (' (жаңа)' if m.group(2) else '')
+    return s
+def kzs(n):   # короткое имя для шагов, в нижнем регистре
+    r = kz(nice(n)); r = re.sub(r'\s*(ЖФ|ПФ)\b.*$', '', r).strip()
+    if r == nice(n).strip(): return short(n)
+    return r[:1].lower() + r[1:]
 DATE = 'iiko ' + os.environ.get('CARDS_DATE', '17.11.2026')
 
 # ---------- справочники ----------
@@ -182,7 +202,8 @@ def photo(it, i):
     return p
 
 # ---------- карточка ----------
-def build(i, it):
+def build(i, it, lang='ru'):
+    KZ = lang == 'kk'
     name = it['name']; sec = it['sec']
     taras = [re.sub(r'(\d)мл', r'\1 мл', t.strip().replace(' 1 шт.', '')) for t in (it['tara'] or '').split(';') if t.strip() and 'не указана' not in t]
     tara = (it['tara'] or '').split(';')[0].strip()
@@ -203,6 +224,8 @@ def build(i, it):
         main0 = comps[k - 1] if k > 0 and comps[k - 1]['u'] in ('г', 'мл') else max([x for x in comps if x is not c and x['u'] in ('г', 'мл')], key=lambda x: x['v'])
         comps.remove(c)
         main0['sub'] = f"{main0['n']} {fmt(main0['v'], main0['u'])} + {c['n'].lower()} {fmt(c['v'], c['u'])}, смешаны и разогреты на станции"
+        main0['sub_k'] = f"{kz(main0['n'])} {fmt(main0['v'], main0['u'])} + {kz(c['n']).lower()} {fmt(c['v'], c['u'])}, станцияда араластырылып, жылытылған"
+        main0['n_k'] = re.sub(r'\s*ПФ$', '', kz(main0['n'])) + ' (кілегеймен)'
         main0['n'] = re.sub(r'\s*ПФ$', '', main0['n']) + ' со сливками'
         main0['v'] = main0['v'] + c['v']; main0['u'] = 'г'
         note_cream = 'Сливки на порцию отдельно не добавляем: они уже в смеси на станции. '
@@ -240,70 +263,81 @@ def build(i, it):
     # шаги
     steps = []; inside = []
     q = lambda c: ('по ' if c.get('each') else '') + (fmt(c['v'], c['u']) if c['v'] is not None else c['raw'])
-    def addstep(text, items, tg=None, last=False, top=None):
+    def addstep(text, items, tg=None, last=False, top=None, k=''):
         body_svg = (SCALE if not last and kind != 'bag' else '') + cont(kind) + draw(items, kind) + (tops(top) if top else '') + (LID if last and kind != 'bag' else '') + (tag(86, 6, tg, 26 if len(tg) < 7 else 34) if tg else '')
-        steps.append((text, svg(body_svg)))
+        steps.append(((k or text) if KZ else text, svg(body_svg)))
     if kind == 'bag':
-        addstep(f'Подготовить <b>{html.escape(tara_txt.lower())}</b>.', [])
+        addstep(f'Подготовить <b>{html.escape(tara_txt.lower())}</b>.', [], k=f'Дайында: <b>{html.escape(tara_txt.lower())}</b>.')
         bread = [c for c in body if look(c['n']) == 'bread']; fill = [c for c in body if c not in bread]
         if bread: inside.append(('bread', bread[0]['n']))
         sauce = [c for c in fill if 'соус' in c['n'].lower()]; rest = [c for c in fill if c not in sauce]
-        if sauce: addstep(f'Нанести на <b>панини</b> <b>{q(sauce[0])}</b> {html.escape(short(sauce[0]["n"]))}.', inside + [('sauce', '')], q(sauce[0])); inside.append(('sauce', ''))
+        if sauce: addstep(f'Нанести на <b>панини</b> <b>{q(sauce[0])}</b> {html.escape(short(sauce[0]["n"]))}.', inside + [('sauce', '')], q(sauce[0]), k=f'Паниниге жақ: <b>{html.escape(kzs(sauce[0]["n"]))} — {q(sauce[0])}</b>.'); inside.append(('sauce', ''))
         if rest:
-            addstep('Выложить: ' + ', '.join(f'<b>{html.escape(short(c["n"]))} {q(c)}</b>' for c in rest) + '.', inside + [(look(c['n']), c['n']) for c in rest])
+            addstep('Выложить: ' + ', '.join(f'<b>{html.escape(short(c["n"]))} {q(c)}</b>' for c in rest) + '.', inside + [(look(c['n']), c['n']) for c in rest], k='Сал: ' + ', '.join(f'<b>{html.escape(kzs(c["n"]))} {q(c)}</b>' for c in rest) + '.')
             inside += [(look(c['n']), c['n']) for c in rest]
-        addstep('Сложить сэндвич, упаковать в пакет, промаркировать.', inside, last=True)
+        addstep('Сложить сэндвич, упаковать в пакет, промаркировать.', inside, last=True, k='Сэндвичті жинап, пакетке салып, маркировка жаса.')
     else:
-        if len(taras) > 1: addstep(f'Подготовить <b>{html.escape(tara_txt.lower())}</b>.', [])
-        elif tara_txt: addstep(f'Поставить <b>{html.escape(tara_txt.lower())}</b> на весы, обнулить.', [], '0 г')
+        if len(taras) > 1: addstep(f'Подготовить <b>{html.escape(tara_txt.lower())}</b>.', [], k=f'<b>{html.escape(tara_txt[:1].upper() + tara_txt[1:].lower())}</b> — дайындап қой.')
+        elif tara_txt: addstep(f'Поставить <b>{html.escape(tara_txt.lower())}</b> на весы, обнулить.', [], '0 г', k=f'<b>{html.escape(tara_txt[:1].upper() + tara_txt[1:].lower())}</b> — таразыға қойып, нөлдеп ал.')
         hw = 'горячего ' if hot and look(main['n']) not in ('liquid',) else ''
         verb = 'Налить' if look(main['n']) == 'liquid' else 'Выложить'
         if main['u'] == 'шт.': hw = 'горячие ' if hot else ''
         inside.append((look(main['n']), main['n']))
-        addstep(f'{verb} <b>{html.escape(short(main["n"]))} — {q(main)}</b>' + (' со станции' if 'sub' in main else '') + (' (горячее)' if hot else '') + '.', list(inside), q(main))
+        addstep(f'{verb} <b>{html.escape(short(main["n"]))} — {q(main)}</b>' + (' со станции' if 'sub' in main else '') + (' (горячее)' if hot else '') + '.', list(inside), q(main),
+                k=('Құй' if verb == 'Налить' else 'Сал') + f': <b>{html.escape(kzs(main["n"]))} — {q(main)}</b>' + (' (станциядан)' if 'sub' in main else '') + (' (ыстықтай)' if hot else '') + '.')
         if extras:
             for c in extras: inside.append((look(c['n']), c['n']))
-            addstep('Добавить: ' + ', '.join(f'<b>{html.escape(short(c["n"]))} — {q(c)}</b>' for c in extras) + '.', list(inside), q(extras[0]) if len(extras) == 1 else None)
+            addstep('Добавить: ' + ', '.join(f'<b>{html.escape(short(c["n"]))} — {q(c)}</b>' for c in extras) + '.', list(inside), q(extras[0]) if len(extras) == 1 else None,
+                    k='Үстіне қос: ' + ', '.join(f'<b>{html.escape(kzs(c["n"]))} — {q(c)}</b>' for c in extras) + '.')
         if broth:
             inside.append(('liquid', broth[0]['n']))
-            addstep(f'Залить <b>{html.escape(short(broth[0]["n"]))} — {q(broth[0])}</b> (горячий).', list(inside), q(broth[0]))
+            addstep(f'Залить <b>{html.escape(short(broth[0]["n"]))} — {q(broth[0])}</b> (горячий).', list(inside), q(broth[0]), k=f'Құй: <b>{html.escape(kzs(broth[0]["n"]))} — {q(broth[0])}</b> (ыстық).')
         if garn:
-            addstep(f'Если пробит <b>гарнир</b> — в этот же бокс рядом: рис <b>170 г</b> или макароны <b>130 г</b>.', list(inside) + [('garnish', '')], 'гарнир', )
+            addstep(f'Если пробит <b>гарнир</b> — в этот же бокс рядом: рис <b>170 г</b> или макароны <b>130 г</b>.', list(inside) + [('garnish', '')], 'гарнир', k='<b>Гарнир</b> пробит болса — осы бокстың ішіне, қасына: күріш <b>170 г</b> не макарон <b>130 г</b>.')
         if toppings:
             tnames = ', '.join(f'<b>{html.escape(short(c["n"]))} — {q(c)}</b>' for c in toppings)
-            addstep(f'Посыпать: {tnames}. Закрыть, промаркировать.', list(inside), last=True, top=[c['n'] for c in toppings])
+            ktn = ', '.join(f'<b>{html.escape(kzs(c["n"]))} — {q(c)}</b>' for c in toppings)
+            addstep(f'Посыпать: {tnames}. Закрыть, промаркировать.', list(inside), last=True, top=[c['n'] for c in toppings], k=f'Үстіне сеп: {ktn}. Жауып, маркировка жаса.')
         else:
-            addstep('Закрыть крышкой, промаркировать.', list(inside), last=True)
+            addstep('Закрыть крышкой, промаркировать.', list(inside), last=True, k='Қақпағын жауып, маркировка жаса.')
     while len(steps) > 4:   # сливаем первые два шага
         (t1, _), (t2, s2) = steps[0], steps[1]; steps[0:2] = [(t1 + ' ' + t2, s2)]
     # таблица состава
     rows = ''
     for c in [main] + [x for x in body if x is not main] + toppings:
-        sub = f'<small>{html.escape(c["sub"])}</small>' if 'sub' in c else ''
-        if c.get('cut'): sub += f'<small class="cut">{html.escape(c["cut"])}</small>'
-        rows += f'<tr><td>{html.escape(c["n"])}{sub}</td><td>{q(c)}</td></tr>'
-    for t in taras: rows += f'<tr class="box"><td>Тара: {html.escape(t)}</td><td>1 шт.</td></tr>'
-    if garn: rows += '<tr class="box"><td>Гарнир, если пробит: в этот же бокс<small>рис отварной ПФ 170 г · макароны перья ПФ 130 г</small></td><td>170 / 130 г</td></tr>'
+        sb = c.get('sub_k' if KZ else 'sub'); sub = f'<small>{html.escape(sb)}</small>' if sb else ''
+        if c.get('cut'): sub += f'<small class="cut">{html.escape(kz(c["cut"]) if KZ else c["cut"])}</small>'
+        nm = (c.get('n_k') or kz(c['n'])) if KZ else c['n']
+        rows += f'<tr><td>{html.escape(nm)}{sub}</td><td>{q(c)}</td></tr>'
+    for t in taras: rows += f'<tr class="box"><td>{"Ыдыс" if KZ else "Тара"}: {html.escape(t)}</td><td>1 шт.</td></tr>'
+    if garn: rows += ('<tr class="box"><td>Гарнир пробит болса: осы бокстың ішіне<small>піскен күріш ПФ 170 г · макарон перья ПФ 130 г</small></td><td>170 / 130 г</td></tr>' if KZ else
+                      '<tr class="box"><td>Гарнир, если пробит: в этот же бокс<small>рис отварной ПФ 170 г · макароны перья ПФ 130 г</small></td><td>170 / 130 г</td></tr>')
     excl = ['тары'] + (['зелени'] if greens else []) + (['гарнира'] if garn else [])
     excl_t = 'без ' + (', '.join(excl[:-1]) + ' и ' + excl[-1] if len(excl) > 1 else excl[0])
+    kex = ['ыдыс'] + (['көк'] if greens else []) + (['гарнир'] if garn else [])
+    excl_k = (', '.join(kex[:-1]) + ' мен ' + kex[-1] if len(kex) > 1 else kex[0]) + ' есептелмейді'
     p = photo(it, i)
     if p:
         pnote = ('Гарнир на фото кладём, только если он пробит в заказе. ' if garn else '') + 'Фото — пример подачи: нормы только по карте.'
-        ph = f'<div class="ph"><img src="{p}" alt=""><b>Эталон подачи</b><p>{pnote}</p></div>'
+        knote = ('Суреттегі гарнирді тек заказда пробит болса ғана саламыз. ' if garn else '') + 'Сурет — қалай беретінің үлгісі, нормалар тек картада.'
+        ph = f'<div class="ph"><img src="{p}" alt=""><b>{"Беру үлгісі" if KZ else "Эталон подачи"}</b><p>{knote if KZ else pnote}</p></div>'
     else:
-        ph = '<div class="ph"><div class="none">Фото блюда<br>ожидается</div><p>Собирать строго по составу и шагам карты.</p></div>'
+        ph = ('<div class="ph"><div class="none">Тағамның суреті<br>кейін болады</div><p>Картадағы құрам мен қадамдар бойынша ғана жина.</p></div>' if KZ else
+              '<div class="ph"><div class="none">Фото блюда<br>ожидается</div><p>Собирать строго по составу и шагам карты.</p></div>')
     ctrl = f'Выход — {out}' + (f' ({pcs_note})' if pcs_note and grams else '') + f' {excl_t}. ' + note_cream + ('Гарнир — в этот же бокс, только если пробит в заказе. ' if garn else '') + 'Нормы строго по карте iiko.'
+    kctrl = f'Шығымы — {out}, {excl_k}. ' + ('Кілегейді порцияға бөлек қоспаймыз — ол станциядағы қоспада бар. ' if note_cream else '') + ('Гарнир осы бокска, тек заказда пробит болса ғана. ' if garn else '') + 'Нормалар — тек iiko картасы бойынша.'
     n = len(steps)
     stp = ''.join(f'<div class="st"><div class="h"><i>{k + 1}</i><div>{t}</div></div>{s}</div>' for k, (t, s) in enumerate(steps))
     LOGO = os.path.join(KB, 'assets', 'qasyq-logo.svg')
     doc = (HEAD + EXTRA_CSS + '</style></head><body>'
-           f'<header><img src="file://{LOGO}" alt="QASYQ"><div class="t"><h1>{html.escape(name.upper())}</h1><div class="k">Карта отдачи · {html.escape((it.get('cat') or SECNAME.get(sec, sec)).lower())} · {it.get('date') and html.escape(it['date']) or DATE}</div></div><span class="tag">1 порция</span></header>'
-           f'<main align="start">{ph}<div class="cmp{" dense" if len(comps) + bool(tara_txt) + garn > 5 else ""}"><h2>Состав одной порции</h2><table>{rows}</table>'
-           f'<div class="out"><span>Выход порции<small>{excl_t}{" · " + html.escape(pcs_note) if pcs_note and grams else ""}</small></span><strong>{out}</strong></div></div></main>'
+           f'<header><img src="file://{LOGO}" alt="QASYQ"><div class="t"><h1>{html.escape((kz(name) if KZ else name).upper())}</h1><div class="k">{"Беру картасы" if KZ else "Карта отдачи"} · {html.escape(((kz(it.get('cat') or SECNAME.get(sec, sec))) if KZ else (it.get('cat') or SECNAME.get(sec, sec))).lower())} · {it.get('date') and html.escape(it['date']) or DATE}</div></div><span class="tag">1 порция</span></header>'
+           f'<main align="start">{ph}<div class="cmp{" dense" if len(comps) + bool(tara_txt) + garn > 5 else ""}"><h2>{"Бір порцияның құрамы" if KZ else "Состав одной порции"}</h2><table>{rows}</table>'
+           f'<div class="out"><span>{"Порцияның шығымы" if KZ else "Выход порции"}<small>{excl_k if KZ else excl_t}{" · " + html.escape(pcs_note) if pcs_note and grams and not KZ else ""}</small></span><strong>{out}</strong></div></div></main>'
            f'<section class="steps n{n}">{stp}</section>'
-           + (f'<section class="mth"><h3>Приготовление по ТТК</h3>' + ''.join(f'<p><b>{html.escape(n)}:</b> {html.escape(t)}</p>' for n, t in it['method']) + '</section>' if it.get('method') else '') +
-           f'<footer><b>Контроль</b><p>{html.escape(ctrl)}</p></footer></body></html>')
-    return doc, {'name': name, 'exact': exact, 'photo': bool(p), 'garn': garn, 'out': out, 'steps': n, 'file': it['file']}
+           + (f'<section class="mth"><h3>{"ТТК бойынша дайындау" if KZ else "Приготовление по ТТК"}</h3>' + ''.join(f'<p><b>{html.escape(kz(n) if KZ else n)}:</b> {html.escape(kz(t) if KZ else t)}</p>' for n, t in it['method']) + '</section>' if it.get('method') else '') +
+           f'<footer><b>{"Бақылау" if KZ else "Контроль"}</b><p>{html.escape(kctrl if KZ else ctrl)}</p></footer></body></html>')
+    if KZ: doc = doc.replace(' шт.<', ' дана<').replace(' шт.)', ' дана)').replace('<html lang="ru">', '<html lang="kk">')
+    return doc, {'name': name, 'exact': exact, 'photo': bool(p), 'garn': garn, 'out': out, 'steps': n, 'file': it['file'].replace('.pdf', '-kk.pdf') if KZ else it['file']}
 
 async def render(jobs):
     from playwright.async_api import async_playwright
@@ -311,7 +345,7 @@ async def render(jobs):
         b = await pw.chromium.launch(); pg = await b.new_page(viewport={'width': 794, 'height': 559})
         res = []
         for i, doc, meta in jobs:
-            hp = f'{TMP}/html/{i:02d}.html'; open(hp, 'w').write(doc)
+            hp = f'{TMP}/html/{i}.html'; open(hp, 'w').write(doc)
             await pg.goto('file://' + hp); await pg.wait_for_timeout(150)
             h = await pg.evaluate("(()=>{document.body.style.height='auto';return document.body.scrollHeight})()")
             z = 1.0
@@ -334,6 +368,8 @@ if __name__ == '__main__':
     jobs = []
     for i in sel:
         doc, meta = build(i, D[i]); jobs.append((i, doc, meta))
+        if os.environ.get('CARDS_KK', '1') == '1':
+            doc, meta = build(i, D[i], 'kk'); jobs.append((f'{i}k', doc, meta))
     res = asyncio.run(render(jobs))
     json.dump(res, open(os.path.join(TMP, 'result.json'), 'w'), ensure_ascii=False, indent=1)
     for r in res: print(r['name'], '|', r['out'], '| exact' if r['exact'] else '| PCS', '| photo' if r['photo'] else '| nophoto', '| OVERFLOW' if r['overflow'] else '', r.get('zoom'))
