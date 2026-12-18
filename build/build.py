@@ -125,6 +125,28 @@ def sync_legal(t):
     print('legal: %d docs (%d new, %d removed)' % (len(new) + len(kept), len(new), gone))
     return t
 
+# --- Фотокарточки: на странице только блюда текущей ротации и то, что продаётся сейчас (build/cards/cards.json, поле cat) ---
+CAT_ORDER = ['Новые блюда · ввод 16 декабря', 'Новые блюда · ввод 23 декабря', 'Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Выпечка и десерты', 'Детское']
+def cards_page(t):
+    from html import escape
+    cards = json.load(open(os.path.join(SRC, 'cards', 'cards.json'), encoding='utf-8'))
+    shown = [c for c in cards if c.get('cat')]
+    cats = [k for k in CAT_ORDER if any(c['cat'] == k for c in shown)] + sorted({c['cat'] for c in shown} - set(CAT_ORDER))
+    html_ = ''
+    for k, cat in enumerate(cats):
+        items = [c for c in shown if c['cat'] == cat]
+        btns = ''.join('<a class="recipe-button" href="/' + c['file'] + '" target="_blank" rel="noopener noreferrer" aria-label="'
+                       + escape(c['name']) + ' — открыть документ в новой вкладке"><span>' + escape(c['name']) + '</span></a>' for c in items)
+        html_ += ('<section class="photo-category" aria-labelledby="photo-c' + str(k) + '"><div class="photo-category-heading"><h2 id="photo-c' + str(k) + '">'
+                  + escape(cat) + '</h2><span>' + str(len(items)) + ' позиций</span></div><div class="recipe-grid">' + btns + '</div></section>')
+    i = t.find('<section class="photo-category"'); j = t.rfind('</section>', 0, t.find('</main>')) + len('</section>')
+    if i < 0 or j < i: print('WARN: photo-cards page layout changed'); return t
+    t = t[:i] + html_ + t[j:]
+    t = re.sub(r'<a class="full-base-button".*?</a>', '', t, count=1, flags=re.S)
+    t = re.sub(r'(<span class="document-total"><strong>)\d+', lambda m: m.group(1) + str(len(shown)), t, count=1)
+    t = re.sub(r'<p class="page-description">.*?</p>', '<p class="page-description">Новые блюда этой и следующей недели по ротации и блюда, которые продаются сейчас. Формат — половина листа А4: фото, состав, шаги сборки и контроль выхода. Гарнир кладём, только если он пробит в заказе.</p>', t, count=1, flags=re.S)
+    return t
+
 shutil.rmtree(OUT, ignore_errors=True)
 os.makedirs(OUT)
 
@@ -145,6 +167,8 @@ for src in glob.glob(KB + '/**/*', recursive=True):
     t = re.sub(r'<a class="document-notify"[^>]*>.*?</a>', '', t, flags=re.S)
     if rel == 'legal/index.html':
         t = sync_legal(t)
+    if rel == 'dishes/photo-cards/index.html':
+        t = cards_page(t)
     t = t.replace(OLD_KB, '').replace(OLD_ML, BASE + '/bank')
     t = re.sub(r'((?:href|src)=")/(?!/)', r'\1' + BASE + '/kb/', t)
     t = re.sub(r'(url\(["\']?)/(?!/)', r'\1' + BASE + '/kb/', t)
