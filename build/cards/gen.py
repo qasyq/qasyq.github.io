@@ -37,9 +37,10 @@ def kz(s):
         b = kz(m.group(1))
         if b != m.group(1): return b + ' ПФ' + (' (жаңа)' if m.group(2) else '')
     return s
+MISS = set()
 def kzs(n):   # короткое имя для шагов, в нижнем регистре
     r = kz(nice(n)); r = re.sub(r'\s*(ЖФ|ПФ)\b.*$', '', r).strip()
-    if r == nice(n).strip(): return short(n)
+    if r == nice(n).strip(): MISS.add(nice(n)); return short(n)
     return r[:1].lower() + r[1:]
 DATE = 'iiko ' + os.environ.get('CARDS_DATE', '17.11.2026')
 
@@ -262,6 +263,7 @@ def build(i, it, lang='ru'):
     garn = name in GARNISH and kind == 'box'
     # шаги
     steps = []; inside = []
+    kn = lambda c: (c['n_k'][:1].lower() + c['n_k'][1:]) if c.get('n_k') else kzs(c['n'])
     q = lambda c: ('по ' if c.get('each') else '') + (fmt(c['v'], c['u']) if c['v'] is not None else c['raw'])
     def addstep(text, items, tg=None, last=False, top=None, k=''):
         body_svg = (SCALE if not last and kind != 'bag' else '') + cont(kind) + draw(items, kind) + (tops(top) if top else '') + (LID if last and kind != 'bag' else '') + (tag(86, 6, tg, 26 if len(tg) < 7 else 34) if tg else '')
@@ -271,9 +273,9 @@ def build(i, it, lang='ru'):
         bread = [c for c in body if look(c['n']) == 'bread']; fill = [c for c in body if c not in bread]
         if bread: inside.append(('bread', bread[0]['n']))
         sauce = [c for c in fill if 'соус' in c['n'].lower()]; rest = [c for c in fill if c not in sauce]
-        if sauce: addstep(f'Нанести на <b>панини</b> <b>{q(sauce[0])}</b> {html.escape(short(sauce[0]["n"]))}.', inside + [('sauce', '')], q(sauce[0]), k=f'Паниниге жақ: <b>{html.escape(kzs(sauce[0]["n"]))} — {q(sauce[0])}</b>.'); inside.append(('sauce', ''))
+        if sauce: addstep(f'Нанести на <b>панини</b> <b>{q(sauce[0])}</b> {html.escape(short(sauce[0]["n"]))}.', inside + [('sauce', '')], q(sauce[0]), k=f'Паниниге жақ: <b>{html.escape(kn(sauce[0]))} — {q(sauce[0])}</b>.'); inside.append(('sauce', ''))
         if rest:
-            addstep('Выложить: ' + ', '.join(f'<b>{html.escape(short(c["n"]))} {q(c)}</b>' for c in rest) + '.', inside + [(look(c['n']), c['n']) for c in rest], k='Сал: ' + ', '.join(f'<b>{html.escape(kzs(c["n"]))} {q(c)}</b>' for c in rest) + '.')
+            addstep('Выложить: ' + ', '.join(f'<b>{html.escape(short(c["n"]))} {q(c)}</b>' for c in rest) + '.', inside + [(look(c['n']), c['n']) for c in rest], k='Сал: ' + ', '.join(f'<b>{html.escape(kn(c))} {q(c)}</b>' for c in rest) + '.')
             inside += [(look(c['n']), c['n']) for c in rest]
         addstep('Сложить сэндвич, упаковать в пакет, промаркировать.', inside, last=True, k='Сэндвичті жинап, пакетке салып, маркировка жаса.')
     else:
@@ -284,19 +286,19 @@ def build(i, it, lang='ru'):
         if main['u'] == 'шт.': hw = 'горячие ' if hot else ''
         inside.append((look(main['n']), main['n']))
         addstep(f'{verb} <b>{html.escape(short(main["n"]))} — {q(main)}</b>' + (' со станции' if 'sub' in main else '') + (' (горячее)' if hot else '') + '.', list(inside), q(main),
-                k=('Құй' if verb == 'Налить' else 'Сал') + f': <b>{html.escape(kzs(main["n"]))} — {q(main)}</b>' + (' (станциядан)' if 'sub' in main else '') + (' (ыстықтай)' if hot else '') + '.')
+                k=('Құй' if verb == 'Налить' else 'Сал') + f': <b>{html.escape(kn(main))} — {q(main)}</b>' + (' (станциядан)' if 'sub' in main else '') + (' (ыстықтай)' if hot else '') + '.')
         if extras:
             for c in extras: inside.append((look(c['n']), c['n']))
             addstep('Добавить: ' + ', '.join(f'<b>{html.escape(short(c["n"]))} — {q(c)}</b>' for c in extras) + '.', list(inside), q(extras[0]) if len(extras) == 1 else None,
-                    k='Үстіне қос: ' + ', '.join(f'<b>{html.escape(kzs(c["n"]))} — {q(c)}</b>' for c in extras) + '.')
+                    k='Үстіне қос: ' + ', '.join(f'<b>{html.escape(kn(c))} — {q(c)}</b>' for c in extras) + '.')
         if broth:
             inside.append(('liquid', broth[0]['n']))
-            addstep(f'Залить <b>{html.escape(short(broth[0]["n"]))} — {q(broth[0])}</b> (горячий).', list(inside), q(broth[0]), k=f'Құй: <b>{html.escape(kzs(broth[0]["n"]))} — {q(broth[0])}</b> (ыстық).')
+            addstep(f'Залить <b>{html.escape(short(broth[0]["n"]))} — {q(broth[0])}</b> (горячий).', list(inside), q(broth[0]), k=f'Құй: <b>{html.escape(kn(broth[0]))} — {q(broth[0])}</b> (ыстық).')
         if garn:
             addstep(f'Если пробит <b>гарнир</b> — в этот же бокс рядом: рис <b>170 г</b> или макароны <b>130 г</b>.', list(inside) + [('garnish', '')], 'гарнир', k='<b>Гарнир</b> пробит болса — осы бокстың ішіне, қасына: күріш <b>170 г</b> не макарон <b>130 г</b>.')
         if toppings:
             tnames = ', '.join(f'<b>{html.escape(short(c["n"]))} — {q(c)}</b>' for c in toppings)
-            ktn = ', '.join(f'<b>{html.escape(kzs(c["n"]))} — {q(c)}</b>' for c in toppings)
+            ktn = ', '.join(f'<b>{html.escape(kn(c))} — {q(c)}</b>' for c in toppings)
             addstep(f'Посыпать: {tnames}. Закрыть, промаркировать.', list(inside), last=True, top=[c['n'] for c in toppings], k=f'Үстіне сеп: {ktn}. Жауып, маркировка жаса.')
         else:
             addstep('Закрыть крышкой, промаркировать.', list(inside), last=True, k='Қақпағын жауып, маркировка жаса.')
@@ -362,6 +364,35 @@ async def render(jobs):
             meta['overflow'] = h > 562; meta['pdf'] = pdf; res.append(meta)
         await b.close(); return res
 
+# ---------- общий файл: все показанные карточки, по 2 на лист А4 ----------
+CAT_FIXED = ['Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Выпечка и десерты', 'Детское']
+def shown_order():
+    shown = [x for x in D if x.get('cat')]
+    cats = sorted({x['cat'] for x in shown if x['cat'].startswith('Новые блюда')}) + [k for k in CAT_FIXED if any(x['cat'] == k for x in shown)]
+    cats += sorted({x['cat'] for x in shown} - set(cats))
+    return [x for k in cats for x in shown if x['cat'] == k]
+def merge_all():
+    try: from pypdf import PdfReader, PdfWriter, PageObject, Transformation
+    except ImportError:
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '--quiet', 'pypdf'], check=False)
+        from pypdf import PdfReader, PdfWriter, PageObject, Transformation
+    W, H, CH = 595.28, 841.89, 419.53
+    for suf in ('', '-kk'):
+        files = [os.path.join(KB, x['file'].replace('.pdf', suf + '.pdf')) for x in shown_order()]
+        files = [f for f in files if os.path.exists(f)]
+        if not files: continue
+        w = PdfWriter()
+        for k in range(0, len(files), 2):
+            page = PageObject.create_blank_page(width=W, height=H)
+            for j, f in enumerate(files[k:k + 2]):
+                page.merge_transformed_page(PdfReader(f).pages[0], Transformation().translate(0, H - CH - 0.7 if j == 0 else 0.7))
+            w.add_page(page)
+        try: w.compress_identical_objects()
+        except Exception: pass
+        out = os.path.join(KB, 'assets', 'iiko-current', 'photo-all' + suf + '.pdf')
+        with open(out, 'wb') as fh: w.write(fh)
+        print('merged', len(files), '->', out)
+
 if __name__ == '__main__':
     import sys
     sel = [int(x) for x in sys.argv[1:]] or [i for i, x in enumerate(D) if x.get('cat')]   # по умолчанию — только карточки, которые показываем
@@ -372,4 +403,5 @@ if __name__ == '__main__':
             doc, meta = build(i, D[i], 'kk'); jobs.append((f'{i}k', doc, meta))
     res = asyncio.run(render(jobs))
     json.dump(res, open(os.path.join(TMP, 'result.json'), 'w'), ensure_ascii=False, indent=1)
+    merge_all()
     for r in res: print(r['name'], '|', r['out'], '| exact' if r['exact'] else '| PCS', '| photo' if r['photo'] else '| nophoto', '| OVERFLOW' if r['overflow'] else '', r.get('zoom'))
