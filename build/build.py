@@ -68,6 +68,63 @@ NEWTAB = [('Документы открываются в новой вкладк
           (' открываются в новой вкладке', ' открываются прямо в портале'), (' открывается в новой вкладке', ' открывается прямо в портале'),
           (', открыть в новой вкладке', ', открыть'), (' в новой вкладке', '')]
 
+# --- Правовые документы: ежедневная сверка с папкой Google Диска ---
+import urllib.request
+LEGAL_FOLDER = '1TTcXhealVZgmwmvMXrIHXazpZoZuSgmL'
+def drive_list(fid):
+    """Список файлов публичной папки: [(id, ссылка, имя файла)]; None — если папку прочитать не удалось."""
+    if os.environ.get('LEGAL_LIST'):                       # для локальной проверки: JSON-файл со списком
+        return [tuple(x) for x in json.load(open(os.environ['LEGAL_LIST'], encoding='utf-8'))]
+    try:
+        req = urllib.request.Request('https://drive.google.com/embeddedfolderview?id=' + fid, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Language': 'ru'})
+        html = urllib.request.urlopen(req, timeout=30).read().decode('utf-8', 'replace')
+    except Exception as e:
+        print('WARN: legal folder not read:', e); return None
+    out = []
+    for m in re.finditer(r'<div class="flip-entry" id="entry-([\w-]+)".*?<a href="([^"]+)".*?<div class="flip-entry-title">(.*?)</div>', html, re.S):
+        out.append((m.group(1), unescape(m.group(2)), unescape(m.group(3)).strip()))
+    return out
+def doc_label(fn):
+    s = re.sub(r'\.(pdf|docx?|xlsx?)$', '', fn, flags=re.I)
+    s = re.sub(r'[\s_]*(kz_?rus?|kz_ru|рус_?каз|каз_?рус)\b', '', s, flags=re.I)
+    s = re.sub(r'\s+v\d+$', '', s)
+    s = re.sub(r'\s*_\s*', ' ', s).strip()
+    return s[:1].upper() + s[1:]
+def doc_type(url, fn):
+    ext = fn.rsplit('.', 1)[-1].lower() if '.' in fn else ''
+    if ext in ('pdf', 'docx', 'doc', 'xlsx', 'xls'): return ext.upper()
+    if '/spreadsheets/' in url: return 'Google Sheets'
+    if '/document/' in url: return 'Google Docs'
+    if '/presentation/' in url: return 'Google Slides'
+    return 'Файл'
+CARD = re.compile(r'<div class="document-card">(.*?)</div>(?=<div class="document-card">|</section>)', re.S)
+def sync_legal(t):
+    items = drive_list(LEGAL_FOLDER)
+    if not items:
+        print('WARN: legal folder empty or unreadable, page left as is'); return t
+    ids = {i for i, _, _ in items}
+    cards = CARD.findall(t)
+    have = {}
+    for c in cards:
+        m = re.search(r'/d/([\w-]+)', c)
+        if m: have[m.group(1)] = c
+    icon = re.search(r'<span class="document-icon">.*?</span>', cards[0], re.S).group(0) if cards else ''
+    new = []
+    for i, url, fn in items:
+        if i in have: continue
+        lab, typ = doc_label(fn), doc_type(url, fn)
+        url = url.split('?')[0] + '?usp=drivesdk'
+        new.append('<div class="document-card"><a class="document-link" href="' + url.replace('&', '&amp;') + '" target="_blank" rel="noopener noreferrer" title="' + fn.replace('"', '&quot;')
+                   + '" aria-label="' + lab.replace('"', '&quot;') + ' — ' + typ + ', открыть в новой вкладке">' + icon
+                   + '<span class="document-text"><span class="document-label">' + lab + '</span><span class="document-meta">' + typ + '</span></span><span class="document-action">Открыть</span></a></div>')
+    kept = [c for c in cards if (re.search(r'/d/([\w-]+)', c) or [None, None])[1] in ids]
+    gone = len(cards) - len(kept)
+    body = ''.join(new) + ''.join('<div class="document-card">' + c + '</div>' for c in kept)
+    t = re.sub(r'(<section class="document-grid"[^>]*>).*?(</section>)', lambda m: m.group(1) + body + m.group(2), t, count=1, flags=re.S)
+    t = re.sub(r'(<span class="document-total"><strong>)\d+', lambda m: m.group(1) + str(len(new) + len(kept)), t, count=1)
+    print('legal: %d docs (%d new, %d removed)' % (len(new) + len(kept), len(new), gone))
+    return t
+
 shutil.rmtree(OUT, ignore_errors=True)
 os.makedirs(OUT)
 
@@ -86,6 +143,8 @@ for src in glob.glob(KB + '/**/*', recursive=True):
     t = re.sub(r'<button id="kb-install"[^>]*>.*?</button>', '', t, flags=re.S)
     t = re.sub(r'<a class="notify-nav service-nav"[^>]*>.*?</a>', '', t, flags=re.S)
     t = re.sub(r'<a class="document-notify"[^>]*>.*?</a>', '', t, flags=re.S)
+    if rel == 'legal/index.html':
+        t = sync_legal(t)
     t = t.replace(OLD_KB, '').replace(OLD_ML, BASE + '/bank')
     t = re.sub(r'((?:href|src)=")/(?!/)', r'\1' + BASE + '/kb/', t)
     t = re.sub(r'(url\(["\']?)/(?!/)', r'\1' + BASE + '/kb/', t)
