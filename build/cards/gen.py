@@ -18,6 +18,7 @@ EXTRA_CSS = '''
 .steps.n5 .st div{font-size:7.8pt}
 .st svg{flex:1 1 auto;height:0!important;min-height:13mm;max-height:34mm;width:100%}
 td{font-size:9.6pt}
+.mth{margin:3mm 7mm 0;padding:2mm 3mm;border:1px solid #e4dfd4;border-radius:2.5mm;background:#fff}.mth h3{margin:0 0 .8mm;font:800 7pt Manrope,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#F57C00}.mth p{margin:.5mm 0 0;font:400 7.4pt/1.3 Inter,sans-serif;color:#333}.mth b{font-weight:700}
 .cmp.dense td{padding:.45mm 0;font-size:8.4pt}.cmp.dense td:last-child{font-size:9.5pt}.cmp.dense td small{font-size:6.4pt}.cmp.dense .out{padding:1.6mm 3mm;margin-top:1.2mm}.cmp.dense .out strong{font-size:12pt}
 '''
 DATE = 'iiko ' + os.environ.get('CARDS_DATE', '17.11.2026')
@@ -300,6 +301,7 @@ def build(i, it):
            f'<main align="start">{ph}<div class="cmp{" dense" if len(comps) + bool(tara_txt) + garn > 5 else ""}"><h2>Состав одной порции</h2><table>{rows}</table>'
            f'<div class="out"><span>Выход порции<small>{excl_t}{" · " + html.escape(pcs_note) if pcs_note and grams else ""}</small></span><strong>{out}</strong></div></div></main>'
            f'<section class="steps n{n}">{stp}</section>'
+           + (f'<section class="mth"><h3>Приготовление по ТТК</h3>' + ''.join(f'<p><b>{html.escape(n)}:</b> {html.escape(t)}</p>' for n, t in it['method']) + '</section>' if it.get('method') else '') +
            f'<footer><b>Контроль</b><p>{html.escape(ctrl)}</p></footer></body></html>')
     return doc, {'name': name, 'exact': exact, 'photo': bool(p), 'garn': garn, 'out': out, 'steps': n, 'file': it['file']}
 
