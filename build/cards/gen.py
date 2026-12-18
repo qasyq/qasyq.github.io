@@ -28,7 +28,7 @@ GARNISH = {'Окорочок', 'Курица по Грузински', 'Кури
            'Мясо по-тайски', 'Курица по-тайски', 'Бефстроганов', 'Курица терияки', 'Котлета по киевски', 'Тефтели',
            'Куриные котлеты', 'Фрикассе куриное', 'Курица в соусе динамит', 'Бифштекс', 'Куриная грудка с ореховым соусом',
            'Курица с овощами', 'Острая курица Шрирача', 'Сырная курица', 'Фрикадельки в сливочном соусе',
-           'Фрикадельки в сырном соусе', 'Крылышки терияки'}
+           'Фрикадельки в сырном соусе', 'Крылышки терияки', 'Курица терияки со сладким чили'}
 COLD = {'Орешки', 'Панна-котта Манго', 'Пахлава Актау', 'Чак чак'}
 # фото из банка фотографий на Google Диске (папка 1qAcHF-JkUG3ao1F7s8wxgYpR_WXBLIqV), id файла
 DRIVE = {'Авторские манты с Луком и Говядиной': '1QRj3qSUyOFoBRDKu_2dyx3wd4IuwcgeC', 'Авторские манты с Тыквой и Говядиной': '1QRj3qSUyOFoBRDKu_2dyx3wd4IuwcgeC',
@@ -37,7 +37,10 @@ DRIVE = {'Авторские манты с Луком и Говядиной': '1
          'Пахлава Актау': '1OA6NRG0W4Afubr7MHCCIVMae2vITDlo8', 'Спагетти Альфредо': '1xJqd2MKKwhvPUtmFCsTFELkKr1tOvG0H',
          'Дапанжи': '18vhU4iQ0KIX_Gg8oUk3hnBvjRRxgPiRO', 'Борщ с говядиной': '1H-aDYYnW86nKzDsmwkrCZ9n8zoVFXKtL',
          'Куриная грудка с ореховым соусом': '1aiVGFvwcbqmNADsOgUCTFSzM7qwgIR9D', 'Салат Пекин': '1j-SuVlDObX2ZiRPyj3ronDUZlvYy_IK_',
-         'Бефстроганов': '1vnDFzbcu_ox9MzwlfyT9UqAsBT3zA9S3'}
+         'Бефстроганов': '1vnDFzbcu_ox9MzwlfyT9UqAsBT3zA9S3',
+         'Говядина в томатном соусе': '1hrwicrLB4SUi7VHie7zxaP2c2SXXIeur', 'Говядина с грибами и запечённым картофелем': '1ASqWUS795odLkVkJiK4t7PvOFazT1a6I',
+         'Суп с курицей Венгерский': '1EXGCSvv4cqK6gXzn9IsQDTn8kZ1kUbdo', 'Охотничий суп': '1Q5YgxAethJEykDpsRg4Ix4IEd_2RdV0m',
+         'Салат «Нежность»': '1onLMrCXkzEzbnZT0qnvNMbHwyA99Z8rn'}
 def drive_img(fid):
     p = os.path.join(SRC, 'drive-' + fid + '.img')
     if not os.path.exists(p):
@@ -193,7 +196,8 @@ def build(i, it):
     cream = [c for c in comps if 'сливки' in c['n'].lower()]
     note_cream = ''
     if cream and len(comps) > 1:
-        c = cream[0]; main0 = max([x for x in comps if x is not c and x['u'] in ('г', 'мл')], key=lambda x: x['v'])
+        c = cream[0]; k = comps.index(c)
+        main0 = comps[k - 1] if k > 0 and comps[k - 1]['u'] in ('г', 'мл') else max([x for x in comps if x is not c and x['u'] in ('г', 'мл')], key=lambda x: x['v'])
         comps.remove(c)
         main0['sub'] = f"{main0['n']} {fmt(main0['v'], main0['u'])} + {c['n'].lower()} {fmt(c['v'], c['u'])}, смешаны и разогреты на станции"
         main0['n'] = re.sub(r'\s*ПФ$', '', main0['n']) + ' со сливками'
@@ -289,7 +293,7 @@ def build(i, it):
     stp = ''.join(f'<div class="st"><div class="h"><i>{k + 1}</i><div>{t}</div></div>{s}</div>' for k, (t, s) in enumerate(steps))
     LOGO = os.path.join(KB, 'assets', 'qasyq-logo.svg')
     doc = (HEAD + EXTRA_CSS + '</style></head><body>'
-           f'<header><img src="file://{LOGO}" alt="QASYQ"><div class="t"><h1>{html.escape(name.upper())}</h1><div class="k">Карта отдачи · {SECNAME.get(sec, sec)} · {DATE}</div></div><span class="tag">1 порция</span></header>'
+           f'<header><img src="file://{LOGO}" alt="QASYQ"><div class="t"><h1>{html.escape(name.upper())}</h1><div class="k">Карта отдачи · {html.escape((it.get('cat') or SECNAME.get(sec, sec)).lower())} · {it.get('date') and html.escape(it['date']) or DATE}</div></div><span class="tag">1 порция</span></header>'
            f'<main align="start">{ph}<div class="cmp{" dense" if len(comps) + bool(tara_txt) + garn > 5 else ""}"><h2>Состав одной порции</h2><table>{rows}</table>'
            f'<div class="out"><span>Выход порции<small>{excl_t}{" · " + html.escape(pcs_note) if pcs_note and grams else ""}</small></span><strong>{out}</strong></div></div></main>'
            f'<section class="steps n{n}">{stp}</section>'
@@ -321,7 +325,7 @@ async def render(jobs):
 
 if __name__ == '__main__':
     import sys
-    sel = [int(x) for x in sys.argv[1:]] or range(len(D))
+    sel = [int(x) for x in sys.argv[1:]] or [i for i, x in enumerate(D) if x.get('cat')]   # по умолчанию — только карточки, которые показываем
     jobs = []
     for i in sel:
         doc, meta = build(i, D[i]); jobs.append((i, doc, meta))
