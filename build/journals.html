@@ -61,6 +61,13 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
 .scroll{overflow-x:auto}
 .hide{display:none!important}
+.pg-all{display:flex;gap:14px;align-items:center;background:var(--ink);color:#fff;border-radius:16px;padding:16px;margin-top:12px}
+.pg-all b{font:800 44px/1 Manrope,sans-serif;color:var(--o)}
+.pg-pt{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.pg-pt h3{display:flex;gap:8px;align-items:baseline;font-size:18px}.pg-pt h3 .pc{margin-left:auto;font-size:22px}
+.pg-r{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 5.5em;gap:8px;align-items:center;margin-top:8px;font-size:14px}
+.pg-b{height:12px;background:#eeeee9;border-radius:99px;overflow:hidden}.pg-b i{display:block;height:100%;border-radius:99px}
+.pg-r .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
 .qprog{background:var(--o);border-radius:14px;padding:14px;margin-top:12px;color:#1a1a1a}
 .qprog b{font:800 20px Manrope,sans-serif}.qbar{height:10px;background:rgb(0 0 0/.18);border-radius:99px;overflow:hidden;margin-top:8px}.qbar i{display:block;height:100%;background:#1a1a1a;border-radius:99px}
 .qg{margin:16px 0 2px;font:800 13px Manrope,sans-serif;color:var(--mut)}
@@ -201,6 +208,7 @@ function render(){
   if(!S.point){$app.innerHTML='<div class="card"><h2>'+esc(S.me.name)+', вы в системе</h2><p class="muted">Доступа к точке пока нет. Попросите шефа или управляющего вашего города открыть доступ: в разделе «Сотрудники» вы появитесь в списке «Ждут доступа».</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" id="rf">Проверить доступ</button><button class="btn" id="lo">Выйти</button></div></div>';q('#lo').onclick=logout;q('#rf').onclick=boot;return}
   var p=point();
   var tabs=J.map(function(j){return '<button class="jt" data-j="'+j.id+'" aria-pressed="'+(S.view==='j'&&S.j===j.id)+'"><b>'+j.s+'</b><span id="cnt-'+j.id+'">…</span></button>'}).join('');
+  if(boss()) tabs+='<button class="jt" data-v="prog" aria-pressed="'+(S.view==='prog')+'"><b>Прогресс</b><span>Заполнение по точкам</span></button>';
   if(boss()) tabs+='<button class="jt" data-v="staff" aria-pressed="'+(S.view==='staff')+'"><b>Сотрудники</b><span>ПИН и доступ</span></button><button class="jt" data-v="eq" aria-pressed="'+(S.view==='eq')+'"><b>Чек-лист</b><span>Оборудование</span></button><button class="jt" data-v="net" aria-pressed="'+(S.view==='net')+'"><b>Обзор сети</b><span>Все точки</span></button><button class="jt" data-v="exp" aria-pressed="'+(S.view==='exp')+'"><b>Выгрузка</b><span>Для проверки</span></button>';
   $app.innerHTML='<div class="top"><div><h1>'+esc(p.name)+'</h1><div class="muted small">'+esc(p.city)+(p.hub?' · Цех / хаб':' · ДК')+'</div></div><div class="me"><b>'+esc(S.me.name)+'</b><br><span class="muted">'+ROLE[S.me.role]+'</span> · <button class="btn" style="min-height:32px;padding:0 10px;font-size:13px" id="lo">Выйти</button></div></div>'+
    (S.me.points.length>1?'<div class="chips" style="margin-top:12px">'+S.me.points.map(function(x){return '<button class="chip" data-p="'+esc(x.id)+'" aria-pressed="'+(x.id===S.point)+'">'+esc(x.name)+'</button>'}).join('')+'</div>':'')+
@@ -212,7 +220,7 @@ function render(){
   $app.querySelectorAll('[data-j]').forEach(function(b){b.onclick=function(){S.view='j';S.j=b.dataset.j;render()}});
   $app.querySelectorAll('[data-v]').forEach(function(b){b.onclick=function(){S.view=b.dataset.v;render()}});
   counts();
-  if(S.view==='staff')return staffView(); if(S.view==='eq')return eqView(); if(S.view==='net')return netView(); if(S.view==='exp')return expView();
+  if(S.view==='prog')return progView();if(S.view==='staff')return staffView(); if(S.view==='eq')return eqView(); if(S.view==='net')return netView(); if(S.view==='exp')return expView();
   journal();
 }
 async function logout(){await sb.rpc('logout');S.me=null;LP=null;boot()}
@@ -464,6 +472,50 @@ async function eqView(){
   q('#add').onsubmit=async function(ev){ev.preventDefault();var ws=this.ws?this.ws.value:W[0];var r2=await sb.from('equipment').insert({point_id:S.point,workshop:ws,name:this.name.value.trim(),active_from:S.day});toast(r2.error?'Не удалось добавить':'Пункт добавлен в чек-лист');eqView()};
   q('#el').querySelectorAll('[data-ok]').forEach(function(b){b.onclick=async function(){await sb.from('equipment').update({example:false}).eq('id',b.dataset.ok);toast('Позиция подтверждена');eqView()}});
   q('#el').querySelectorAll('[data-rt]').forEach(function(b){b.onclick=async function(){var t=new Date(Date.parse(today())+864e5).toISOString().slice(0,10);await sb.from('equipment').update({retired_on:t}).eq('id',b.dataset.rt);toast('Пункт снимется с чек-листа завтра');eqView()}});
+}
+async function progView(){
+  var B=q('#body');var pts=S.me.points;var ids=pts.map(function(p){return p.id});
+  B.innerHTML='<h2 style="margin-top:18px">Прогресс заполнения · '+fmtDay(S.day)+'</h2><p class="muted small">Сколько сделано из того, что нужно сделать за день. Дату меняйте вверху.</p><div id="pg"><p class="muted">Считаем…</p></div>';
+  var d30=new Date(Date.parse(S.day)-30*864e5).toISOString().slice(0,10), m1=S.day.slice(0,8)+'01';
+  var R=await Promise.all([
+    sb.from('entries').select('point_id,journal,fields').in('point_id',ids).eq('day',S.day).eq('deleted',false),
+    sb.from('entries').select('point_id,fields').in('point_id',ids).eq('journal','fridges').eq('deleted',false).gte('day',d30).lte('day',S.day),
+    sb.from('entries').select('point_id').in('point_id',ids).eq('journal','general').eq('deleted',false).gte('day',m1).lte('day',S.day),
+    sb.from('equipment').select('id,point_id,active_from,retired_on').in('point_id',ids).lte('active_from',S.day),
+    sb.from('photos').select('point_id,item_id').in('point_id',ids).eq('day',S.day).is('entry_id',null).is('replaced_by',null)
+  ].concat(pts.map(function(p){return sb.rpc('point_roster',{p:p.id})})));
+  var E=R[0].data||[],F30=R[1].data||[],G=R[2].data||[],EQ=(R[3].data||[]).filter(function(e){return !e.retired_on||e.retired_on>S.day}),PH=R[4].data||[];
+  var tot=[],html='';
+  pts.forEach(function(p,i){
+    var roster=(R[5+i].data||[]),mine=E.filter(function(e){return e.point_id===p.id});
+    var J={};mine.forEach(function(e){(J[e.journal]=J[e.journal]||[]).push(e.fields||{})});
+    var rows=[];
+    // осмотр: каждый сотрудник точки
+    var insp={};(J.inspection||[]).forEach(function(f){insp[f.employeeId||f.employee]=1});
+    rows.push(['Осмотр',roster.filter(function(x){return insp[x.id]}).length,roster.length,'сотр.']);
+    // холодильники: каждый холодильник утром и вечером (список — все, что мерили за 30 дней)
+    var fr={};F30.filter(function(e){return e.point_id===p.id}).forEach(function(e){if(e.fields&&e.fields.equipment)fr[String(e.fields.equipment).trim()]=1});
+    var fd={};(J.fridges||[]).forEach(function(f){var c=/^Утро/.test(f.check||'')?'у':/^Вечер/.test(f.check||'')?'в':'';if(c)fd[String(f.equipment).trim()+c]=1});
+    var nf=Object.keys(fr).length;rows.push(['Холодильники',Math.min(Object.keys(fd).length,nf*2),nf*2,'замеров']);
+    // бракераж: каждое блюдо дня
+    var qd={};(J.quality||[]).forEach(function(f){if(f.dish&&f.verdict!=='Отправлено догреть')qd[f.dish]=1});
+    var inList=QD.filter(function(x){return qd[x[0]]}).length;rows.push(['Бракераж',inList,QD.length,'блюд']);
+    // уборка с фото: каждый пункт чек-листа
+    var it=EQ.filter(function(e){return e.point_id===p.id}),ph={};PH.forEach(function(x){if(x.point_id===p.id)ph[x.item_id]=1});
+    rows.push(['Уборка с фото',it.filter(function(e){return ph[e.id]}).length,it.length,'пунктов']);
+    // генеральная: раз в месяц
+    var g=G.filter(function(e){return e.point_id===p.id}).length;rows.push(['Генеральная (месяц)',g?1:0,1,g?'есть':'нет']);
+    var pc=rows.filter(function(r){return r[2]>0}).map(function(r){return Math.min(1,r[1]/r[2])});
+    var avg=pc.length?Math.round(pc.reduce(function(a,b){return a+b},0)/pc.length*100):0;tot.push(avg);
+    var col=function(v){return v>=90?'var(--ok)':v>=50?'var(--o)':'var(--bad)'};
+    html+='<div class="pg-pt"><h3>'+esc(p.name)+' <span class="small muted">'+esc(p.city)+'</span><span class="pc" style="color:'+col(avg)+'">'+avg+'%</span></h3>'+rows.map(function(r){
+      var v=r[2]?Math.round(Math.min(1,r[1]/r[2])*100):null;
+      return '<div class="pg-r"><span>'+r[0]+'</span><div class="pg-b"><i style="width:'+(v||0)+'%;background:'+(v==null?'#ccc':col(v))+'"></i></div><span class="v">'+(r[2]?(r[0].indexOf('Генеральная')===0?r[3]:r[1]+' / '+r[2]):'нет списка')+'</span></div>'}).join('')+'</div>';
+  });
+  var all=tot.length?Math.round(tot.reduce(function(a,b){return a+b},0)/tot.length):0;
+  var low=pts.map(function(p,i){return [p.name,tot[i]]}).sort(function(a,b){return a[1]-b[1]}).slice(0,3).filter(function(x){return x[1]<100});
+  q('#pg').innerHTML='<div class="pg-all"><b>'+all+'%</b><div>Общий прогресс сети за '+fmtDay(S.day)+'<br><span class="small" style="color:#d6d6cf">'+plural(pts.length,'точка','точки','точек')+(low.length?' · меньше всего: '+low.map(function(x){return esc(x[0])+' '+x[1]+'%'}).join(', '):'')+'</span></div></div>'+html+
+   '<p class="muted small" style="margin-top:12px">Как считаем: осмотр — каждый сотрудник точки; холодильники — каждый, что мерили за последние 30 дней, утром и вечером; бракераж — блюда ротации на сегодня; уборка — пункты чек-листа; генеральная — хотя бы одна запись в этом месяце.</p>';
 }
 async function netView(){
   var B=q('#body');B.innerHTML='<h2 style="margin-top:18px">Обзор сети · '+fmtDay(S.day)+'</h2><div class="scroll" id="nt"><p class="muted">Загрузка…</p></div>';
