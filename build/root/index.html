@@ -33,24 +33,26 @@ main{flex:1;padding:32px 0 48px}
 .tile h2{font-size:clamp(21px,3.4vw,28px);line-height:1.1;font-weight:800}
 .tile p{margin:6px 0 0;color:var(--mut);font-size:15px}
 .tile .go{position:absolute;top:22px;right:22px;font-weight:700;color:var(--mut)}
-.tile.kb{background:var(--o);border-color:var(--o)}
-.tile.kb .ic{background:#1a1a1a;color:var(--o)}.tile.kb p,.tile.kb .go{color:#3d2200}
-.tile.jr{background:var(--ink);border-color:var(--ink);color:#fff}
-.tile.jr .ic{background:#2c2c2a;color:var(--o)}.tile.jr p,.tile.jr .go{color:#bdbdb6}
-.lock{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;font-weight:600;color:var(--o)}
+.tile.jr{background:#eaf4ef;border-color:#cfe6da}.tile.jr .ic{background:#d3ebdf;color:#1f6b4c}
+.tile.rt{background:#eef0fa;border-color:#d8ddf3}.tile.rt .ic{background:#dce1f6;color:#3b4c9b}
+.tile.kb{background:#fdf2e6;border-color:#f6dfc4}.tile.kb .ic{background:#fadfc0;color:#9a4d00}
+.tile.bk{background:#fbefed;border-color:#f2d7d2}.tile.bk .ic{background:#f6d9d3;color:#9c3b2f}
+.tile p,.tile .go{color:#5d5d58}
+.lock{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;font-weight:600;color:#1f6b4c}
 .lslot .qp-lang{margin-left:0;border-color:var(--line)}.lslot .qp-lang button{color:var(--ink)}.lslot .qp-lang button[aria-pressed=true]{color:#1a1a1a}
 .lslot{margin-left:auto}
 #bell{position:relative;margin-left:8px;flex:none;width:44px;height:44px;display:inline-grid;place-items:center;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0;cursor:pointer}
 #bell i{position:absolute;top:9px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--o);box-shadow:0 0 0 2px #fff}
 #bell.on i{display:none}#bell.on{color:var(--o)}#bell.on svg{fill:currentColor}
 #bell:focus-visible{outline:3px solid #995000;outline-offset:2px}
+#rf{margin-left:8px;flex:none;width:44px;height:44px;display:inline-grid;place-items:center;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0;cursor:pointer}#rf:focus-visible{outline:3px solid #995000;outline-offset:2px}#rf.on svg{animation:rfs .8s linear infinite}@keyframes rfs{to{transform:rotate(360deg)}}
 dialog.qd{border:0;border-radius:16px;padding:20px;max-width:340px;color:var(--ink)}dialog.qd::backdrop{background:rgba(0,0,0,.35)}
 dialog.qd h2{font-size:18px;margin:0 0 6px}dialog.qd p{margin:0 0 14px;color:var(--mut)}
 dialog.qd .r{display:flex;gap:8px;justify-content:flex-end}
 dialog.qd button{font:700 14px Manrope,Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
 dialog.qd button.pri{background:var(--o);border-color:var(--o);color:#1a1a1a}
 #install{display:inline-flex;align-items:center;gap:8px}#install[hidden]{display:none}.lslot{flex:none}
-@media(max-width:440px){.top{gap:8px}#install{width:44px;padding:0;justify-content:center;margin-left:6px}#install span{display:none}#bell{margin-left:6px}}
+@media(max-width:440px){.top{gap:8px}#rf{margin-left:6px}#install{width:44px;padding:0;justify-content:center;margin-left:6px}#install span{display:none}#bell{margin-left:6px}}
 footer{color:var(--mut);font-size:14px;padding:18px 0 calc(18px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 dialog{border:0;border-radius:16px;padding:22px;max-width:360px}
@@ -64,6 +66,7 @@ dialog button{margin-top:14px;font:700 15px Manrope,sans-serif;background:var(--
   <img src="{{BASE}}/kb/assets/qasyq-logo.svg" width="132" height="47" alt="QASYQ">
   <span class="dv" aria-hidden="true"></span><span>Рабочий портал</span>
   <div data-lang-slot class="lslot"></div>
+  <button id="rf" type="button" aria-label="Обновить" title="Обновить"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
   <button id="bell" type="button" aria-label="Уведомления" title="Уведомления" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><i aria-hidden="true"></i></button>
   <button id="install" type="button" hidden aria-label="Установить"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Установить</span></button>
 </div></header>
@@ -71,28 +74,29 @@ dialog button{margin-top:14px;font:700 15px Manrope,sans-serif;background:var(--
   <section class="hello"><h1>Всё для работы<b>.</b><br>В одном приложении</h1>
   <p>Регламенты и техкарты, новые блюда, ротация меню и санитарные журналы. Установите портал на телефон — он откроется как обычное приложение.</p></section>
   <nav class="grid" aria-label="Разделы портала">
-    <a class="tile kb" href="{{BASE}}/kb/">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Zm0 0A2 2 0 0 0 6 22h13"/><path d="M9 7h6"/></svg></span>
-      <span class="go" aria-hidden="true">↗</span>
-      <div><h2>База знаний</h2><p>Регламенты, пищевая безопасность, техкарты, фотокарточки, кассиры</p></div>
-    </a>
-    <a class="tile" href="{{BASE}}/bank/">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M12 3v4M8 5l1 3M16 5l-1 3"/></svg></span>
-      <span class="go" aria-hidden="true">↗</span>
-      <div><h2>Банк блюд</h2><p>Новые блюда: рецептура, себестоимость, готовность к вводу</p></div>
-    </a>
-    <a class="tile" href="{{BASE}}/rotation/">
-      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M19 2v4h-4M5 22v-4h4"/></svg></span>
-      <span class="go" aria-hidden="true">↗</span>
-      <div><h2>Ротация</h2><p>Что вводим и выводим на этой и следующих неделях</p></div>
-    </a>
     <a class="tile jr" href="{{BASE}}/journals/">
       <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v3H9z"/><path d="M15 5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3"/><path d="m9 14 2 2 4-4"/></svg></span>
       <span class="go" aria-hidden="true">↗</span>
       <div><h2>Санитарные журналы</h2><p>Температуры, бракераж, уборка — заполнение с телефона</p><span class="lock">🔒 Вход для сотрудников</span></div>
     </a>
+    <a class="tile rt" href="{{BASE}}/rotation/">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8"/><path d="M19 2v4h-4M5 22v-4h4"/></svg></span>
+      <span class="go" aria-hidden="true">↗</span>
+      <div><h2>Ротация</h2><p>Что вводим и выводим на этой и следующих неделях</p></div>
+    </a>
+    <a class="tile kb" href="{{BASE}}/kb/">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Zm0 0A2 2 0 0 0 6 22h13"/><path d="M9 7h6"/></svg></span>
+      <span class="go" aria-hidden="true">↗</span>
+      <div><h2>База знаний</h2><p>Регламенты, пищевая безопасность, техкарты, фотокарточки, кассиры</p></div>
+    </a>
+    <a class="tile bk" href="{{BASE}}/bank/">
+      <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M12 3v4M8 5l1 3M16 5l-1 3"/></svg></span>
+      <span class="go" aria-hidden="true">↗</span>
+      <div><h2>Банк блюд</h2><p>Новые блюда: рецептура, себестоимость, готовность к вводу</p></div>
+    </a>
   </nav>
 </main>
+<script>{const r=document.getElementById('rf');r.onclick=function(){if(r.classList.contains('on'))return;r.classList.add('on');const go=()=>location.reload();const t=setTimeout(go,8000);const j=[fetch(location.href,{cache:'reload'}).catch(()=>{})];if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration)j.push(navigator.serviceWorker.getRegistration().then(x=>x&&x.update()).catch(()=>{}));Promise.all(j).then(()=>{clearTimeout(t);go()})}}</script>
 <footer><div class="wrap"><span>QASYQ</span><span>Портал команды</span></div></footer>
 <script>{
 const b=document.getElementById('install');let req=null;
