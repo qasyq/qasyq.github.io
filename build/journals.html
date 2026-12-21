@@ -265,7 +265,7 @@ async function journal(){
 }
 /* ---------- бракераж: список блюд на сегодня ---------- */
 var QD={{QDISH}};
-var QN={hot:{t:'Горячее блюдо',min:65,x:'не ниже +65°'},soup:{t:'Суп',min:75,x:'не ниже +75°'},cold:{t:'Холодное',max:14,x:'не выше +14°'},none:{t:'Без замера',x:'температура по желанию'}};
+var QN={meat:{t:'Мясо, птица',min:85,x:'в толще не ниже +85°'},hot:{t:'Горячее',min:65,x:'не ниже +65°'},soup:{t:'Суп',min:75,x:'не ниже +75°'},cold:{t:'Холодное',max:6,x:'не выше +6°'},none:{t:'Без замера',x:'температура по желанию'}};
 var QO=['Внешний вид','Цвет','Запах','Вкус','Консистенция'];
 var Q={list:[],ph:{},open:null,t:'',iss:false,sel:[],note:'',flt:'Горячее',busy:false};
 var QC=[['Горячее','🍲','Горячее'],['Супы','🥣','Супы'],['Салаты','🥗','Салаты'],['Завтраки и сэндвичи','🥪','Завтраки'],['Детское','🧸','Детское'],['Выпечка и десерты','🧁','Выпечка, десерты']];
@@ -274,19 +274,20 @@ function qFin(n){var e=qLast(n);return e&&e.fields.verdict!=='Отправлен
 function qOk(k,t){if(t===''||t==='-')return k==='none'?true:null;var v=+String(t).replace(',','.');var N=QN[k];if(N.min!=null)return v>=N.min;if(N.max!=null)return v<=N.max;return true}
 function qArea(){var A=areas();if(A.length===1)return A[0];var v='';try{v=localStorage.getItem('qj-qarea')||''}catch(e){}return A.indexOf(v)>=0?v:''}
 function qDraw(){
-  var A=areas(),ar=qArea();
-  var cats=QC.filter(function(c){return QD.some(function(d){return d[2]===c[0]})});
+  var A=areas(),ar=qArea(),wsf=ar==='Салатный цех'?'salad':ar==='Горячий цех'?'hot':null;
+  var QL=QD.filter(function(d){return !wsf||d[5]===wsf});
+  var cats=QC.filter(function(c){return QL.some(function(d){return d[2]===c[0]})});
   if(!cats.some(function(c){return c[0]===Q.flt})&&cats.length)Q.flt=cats[0][0];
   var dn=QD.filter(function(d){return qFin(d[0])}).length;
   var h='<p class="qprog">Сегодня отмечено: '+plural(dn,'блюдо','блюда','блюд')+'</p>';
   if(A.length>1)h+='<label class="f">Цех / помещение</label><div class="seg" id="qar">'+A.map(function(a){return '<button type="button" data-qa="'+esc(a)+'" aria-pressed="'+(a===ar)+'">'+esc(a)+'</button>'}).join('')+'</div>';
-  h+='<div class="qcat">'+cats.map(function(c){var m=QD.filter(function(d){return d[2]===c[0]&&qFin(d[0])}).length;return '<button type="button" class="qc" data-qf="'+esc(c[0])+'" aria-pressed="'+(Q.flt===c[0])+'"><i aria-hidden="true">'+c[1]+'</i><b>'+esc(c[2])+'</b><span>'+(m?'отмечено '+m:'&nbsp;')+'</span></button>'}).join('')+'</div>';
-  QD.forEach(function(d){
+  h+='<div class="qcat">'+cats.map(function(c){var m=QL.filter(function(d){return d[2]===c[0]&&qFin(d[0])}).length;return '<button type="button" class="qc" data-qf="'+esc(c[0])+'" aria-pressed="'+(Q.flt===c[0])+'"><i aria-hidden="true">'+c[1]+'</i><b>'+esc(c[2])+'</b><span>'+(m?'отмечено '+m:'&nbsp;')+'</span></button>'}).join('')+'</div>';
+  QL.forEach(function(d){
     var n=d[0],k=d[1],N=QN[k];
     if(d[2]!==Q.flt)return;
     var e=qLast(n),f=e?e.fields:null,op=Q.open===n,cnt=Q.list.filter(function(x){return x.fields.dish===n}).length;
     var st=!e?'<span class="tag o">Не отмечено</span>':(/^Допущено/.test(f.verdict)?'<span class="tag ok">✓ '+(f.temperature?esc(f.temperature)+'° · ':'')+fmtTime(e.saved_at)+'</span>':'<span class="tag bad">'+esc(f.verdict)+'</span>');
-    h+='<div class="qr '+(e?(/^Допущено/.test(f.verdict)?'ok':'no'):'')+'"><button type="button" class="qh" data-qo="'+esc(n)+'" aria-expanded="'+op+'"><span><b>'+esc(n)+(d[3]?'<span class="qnew">новое</span>':'')+'</b><span class="m">'+N.t+' · '+(k==='none'?N.x:'норма '+N.x)+(cnt>1?' · партий: '+cnt:'')+'</span></span>'+st+'</button>';
+    h+='<div class="qr '+(e?(/^Допущено/.test(f.verdict)?'ok':'no'):'')+'"><button type="button" class="qh" data-qo="'+esc(n)+'" aria-expanded="'+op+'"><span><b>'+esc(n)+(d[3]?'<span class="qnew">новое</span>':'')+'</b><span class="m">'+(k==='none'?N.x:'норма '+N.x)+(cnt>1?' · партий: '+cnt:'')+(d[4]&&d[4].length?'<br>для: '+esc(d[4].join(', ')):'')+'</span></span>'+st+'</button>';
     if(op){
       var ok=qOk(k,Q.t);
       h+='<div class="qp"><div class="qt"><div class="qv '+(ok===null||Q.t===''?'':ok?'okv':'bad')+'" aria-live="polite">'+(Q.t?esc(Q.t):'<span class="muted">—</span>')+'<small>°C</small></div><div class="small muted" style="width:110px">Партия<br><b>'+qBatch()+'</b><br>ставится сама</div></div>'+

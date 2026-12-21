@@ -226,31 +226,50 @@ for f in ('kb-192.png', 'kb-512.png'):
 os.makedirs(os.path.join(OUT, 'journals'), exist_ok=True)
 # бракераж: список блюд на сегодня = блюда, которые сейчас на странице фотокарточек (ротация + продаются)
 def qdish():
+    """бракераж: не целые блюда, а то, что выходит из горячего и салатного цеха, — полуфабрикаты (ПФ) из состава блюд ротации"""
+    import datetime as _dt
     cards = json.load(open(os.path.join(SRC, 'cards', 'cards.json'), encoding='utf-8'))
-    out, seen = [], set()
+    MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря']
+    now = (_dt.datetime.utcnow() + _dt.timedelta(hours=5)).date()
+    SKIP = re.compile(r'лук зел|укроп|зелень|помидор|айсберг|сливки|кукуруз|кунжут', re.I)
+    order = ['Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Детское', 'Выпечка и десерты']
+    comp = {}
     for c in cards:
-        cat, n = c.get('cat'), c['name']
-        if not cat or n in seen: continue
+        cat, dish = c.get('cat'), c['name']
+        if not cat: continue
+        new = cat.startswith('Новые блюда')
         m = re.search(r'ввод (\d+) (\w+)', cat)
-        if m:   # блюда следующей недели в бракераж не берём, пока не наступил день ввода
-            import datetime as _dt
-            MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря']
-            now = _dt.datetime.utcnow() + _dt.timedelta(hours=5)
-            if m.group(2) in MON:
-                d = _dt.date(now.year, MON.index(m.group(2)) + 1, int(m.group(1)))
-                if (d - now.date()).days > 180: d = d.replace(year=d.year - 1)
-                if (now.date() - d).days < -180: d = d.replace(year=d.year + 1)
-                if d > now.date(): continue
-        seen.add(n); low = n.lower()
-        if cat == 'Супы' or re.search(r'суп|борщ|бульон', low): k = 'soup'
-        elif cat == 'Салаты' or 'салат' in low or re.search(r'панна|котта', low): k = 'cold'
+        if m and m.group(2) in MON:   # блюда следующей недели — только с дня ввода
+            d = _dt.date(now.year, MON.index(m.group(2)) + 1, int(m.group(1)))
+            if (d - now).days > 180: d = d.replace(year=d.year - 1)
+            if (now - d).days > 180: d = d.replace(year=d.year + 1)
+            if d > now: continue
+        low = dish.lower()
+        if new: cat = 'Супы' if re.search(r'суп|борщ', low) else 'Салаты' if 'салат' in low else 'Горячее'
+        for r in c['comp']:
+            raw = r[0]
+            if not re.search(r'пф', raw, re.I) or SKIP.search(raw): continue
+            n = re.sub(r'\s*\bпф\b', '', raw, flags=re.I).strip(' ,')
+            n = re.sub(r',\s*готовый$', '', n)
+            n = n[:1].upper() + n[1:]
+            key = n.lower()
+            x = comp.setdefault(key, {'n': n, 'cats': [], 'uses': [], 'new': 0})
+            if cat not in x['cats']: x['cats'].append(cat)
+            if dish not in x['uses']: x['uses'].append(dish)
+            x['new'] |= int(new)
+    out = []
+    for x in comp.values():
+        cat = sorted(x['cats'], key=lambda k: order.index(k) if k in order else 99)[0]
+        low = x['n'].lower()
+        if re.search(r'сухари|пахлава|пирог', low): k = 'none'
+        elif re.search(r'мяс|говяд|кури|курин|бедро|грудк|котлет|тефтел|фрикадел|фрикасс|шницел|пельмен|баодз|орама|дапанж|плов|болоньез|лагман|динамит', low) and not re.search(r'^соус|подлива|зажарка|тесто|суп|бульон|лапша|макарон', low): k = 'meat'
+        elif cat == 'Супы' or re.search(r'суп|борщ|бульон', low): k = 'soup'; cat = 'Супы'
+        elif cat == 'Салаты' or re.search(r'салат|заправка|соус для сэндвича|панна|котта', low): k = 'cold'
         elif cat == 'Выпечка и десерты': k = 'none'
         else: k = 'hot'
-        new = cat.startswith('Новые блюда')
-        g = {'soup': 'Супы', 'cold': 'Салаты'}.get(k, 'Горячее') if new else cat
-        out.append([n, k, g, 1 if new else 0])
-    order = ['Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Детское', 'Выпечка и десерты']
-    out.sort(key=lambda x: (order.index(x[2]) if x[2] in order else 99, -x[3]))
+        ws = 'salad' if (k == 'cold' and cat == 'Салаты') or re.search(r'салат', low) else 'hot'
+        out.append([x['n'], k, cat, x['new'], x['uses'][:4], ws])
+    out.sort(key=lambda x: (order.index(x[2]) if x[2] in order else 99, -x[3], x[0]))
     return json.dumps(out, ensure_ascii=False)
 wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD).replace('{{QDISH}}', qdish()))
 wr(os.path.join(OUT, 'kb/doc/index.html'), sub(None, rd(os.path.join(SRC, 'doc.html'))).replace('{{HEAD}}', HEAD))
