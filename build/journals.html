@@ -68,8 +68,12 @@ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
 .pg-r{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 5.5em;gap:8px;align-items:center;margin-top:8px;font-size:14px}
 .pg-b{height:12px;background:#eeeee9;border-radius:99px;overflow:hidden}.pg-b i{display:block;height:100%;border-radius:99px}
 .pg-r .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut)}
-.qprog{background:var(--o);border-radius:14px;padding:14px;margin-top:12px;color:#1a1a1a}
-.qprog b{font:800 20px Manrope,sans-serif}.qbar{height:10px;background:rgb(0 0 0/.18);border-radius:99px;overflow:hidden;margin-top:8px}.qbar i{display:block;height:100%;background:#1a1a1a;border-radius:99px}
+.qprog{margin-top:8px;font-size:13px;color:var(--mut)}
+.qcat{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:12px}
+.qc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 6px;text-align:center;min-height:70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.qc[aria-pressed=true]{border:2px solid var(--o);background:#fff8ef}
+.qc i{font-style:normal;font-size:24px;line-height:1.1}.qc b{font:700 14px Manrope,sans-serif}.qc span{font-size:12px;color:var(--mut)}
+.qnew{font-size:11px;font-weight:700;color:#9a4b00;background:#fff3e0;border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:2px}
 .qg{margin:16px 0 2px;font:800 13px Manrope,sans-serif;color:var(--mut)}
 .qr{background:#fff;border:1px solid var(--line);border-radius:14px;margin-top:8px;overflow:hidden}
 .qr.ok{border-color:#9fd3b0}.qr.no{border-color:var(--bad)}
@@ -263,26 +267,26 @@ async function journal(){
 var QD={{QDISH}};
 var QN={hot:{t:'Горячее блюдо',min:65,x:'не ниже +65°'},soup:{t:'Суп',min:75,x:'не ниже +75°'},cold:{t:'Холодное',max:14,x:'не выше +14°'},none:{t:'Без замера',x:'температура по желанию'}};
 var QO=['Внешний вид','Цвет','Запах','Вкус','Консистенция'];
-var Q={list:[],ph:{},open:null,t:'',iss:false,sel:[],note:'',flt:'Все',busy:false};
+var Q={list:[],ph:{},open:null,t:'',iss:false,sel:[],note:'',flt:'Горячее',busy:false};
+var QC=[['Горячее','🍲','Горячее'],['Супы','🥣','Супы'],['Салаты','🥗','Салаты'],['Завтраки и сэндвичи','🥪','Завтраки'],['Детское','🧸','Детское'],['Выпечка и десерты','🧁','Выпечка, десерты']];
 function qLast(n){for(var i=0;i<Q.list.length;i++){if((Q.list[i].fields||{}).dish===n)return Q.list[i]}return null}
 function qFin(n){var e=qLast(n);return e&&e.fields.verdict!=='Отправлено догреть'}
 function qOk(k,t){if(t===''||t==='-')return k==='none'?true:null;var v=+String(t).replace(',','.');var N=QN[k];if(N.min!=null)return v>=N.min;if(N.max!=null)return v<=N.max;return true}
 function qArea(){var A=areas();if(A.length===1)return A[0];var v='';try{v=localStorage.getItem('qj-qarea')||''}catch(e){}return A.indexOf(v)>=0?v:''}
 function qDraw(){
-  var A=areas(),ar=qArea(),total=QD.length,done=QD.filter(function(d){return qFin(d[0])}).length;
-  var groups=['Все','Осталось'];QD.forEach(function(d){if(groups.indexOf(d[2])<0)groups.push(d[2])});
-  var h='<div class="qprog"><b>Отмечено '+done+' из '+total+'</b><span style="float:right;font-weight:600">'+(done===total?'Всё отмечено ✓':'Осталось '+(total-done))+'</span><div class="qbar"><i style="width:'+(total?done/total*100:0)+'%"></i></div></div>';
+  var A=areas(),ar=qArea();
+  var cats=QC.filter(function(c){return QD.some(function(d){return d[2]===c[0]})});
+  if(!cats.some(function(c){return c[0]===Q.flt})&&cats.length)Q.flt=cats[0][0];
+  var dn=QD.filter(function(d){return qFin(d[0])}).length;
+  var h='<p class="qprog">Сегодня отмечено: '+plural(dn,'блюдо','блюда','блюд')+'</p>';
   if(A.length>1)h+='<label class="f">Цех / помещение</label><div class="seg" id="qar">'+A.map(function(a){return '<button type="button" data-qa="'+esc(a)+'" aria-pressed="'+(a===ar)+'">'+esc(a)+'</button>'}).join('')+'</div>';
-  h+='<div class="chips" style="margin-top:12px">'+groups.map(function(g){return '<button class="chip" data-qf="'+esc(g)+'" aria-pressed="'+(Q.flt===g)+'">'+esc(g)+'</button>'}).join('')+'</div>';
-  var g='';
+  h+='<div class="qcat">'+cats.map(function(c){var m=QD.filter(function(d){return d[2]===c[0]&&qFin(d[0])}).length;return '<button type="button" class="qc" data-qf="'+esc(c[0])+'" aria-pressed="'+(Q.flt===c[0])+'"><i aria-hidden="true">'+c[1]+'</i><b>'+esc(c[2])+'</b><span>'+(m?'отмечено '+m:'&nbsp;')+'</span></button>'}).join('')+'</div>';
   QD.forEach(function(d){
     var n=d[0],k=d[1],N=QN[k];
-    if(Q.flt==='Осталось'&&qFin(n)&&Q.open!==n)return;
-    if(Q.flt!=='Все'&&Q.flt!=='Осталось'&&d[2]!==Q.flt)return;
-    if(d[2]!==g){g=d[2];h+='<h3 class="qg">'+esc(g)+'</h3>'}
+    if(d[2]!==Q.flt)return;
     var e=qLast(n),f=e?e.fields:null,op=Q.open===n,cnt=Q.list.filter(function(x){return x.fields.dish===n}).length;
     var st=!e?'<span class="tag o">Не отмечено</span>':(/^Допущено/.test(f.verdict)?'<span class="tag ok">✓ '+(f.temperature?esc(f.temperature)+'° · ':'')+fmtTime(e.saved_at)+'</span>':'<span class="tag bad">'+esc(f.verdict)+'</span>');
-    h+='<div class="qr '+(e?(/^Допущено/.test(f.verdict)?'ok':'no'):'')+'"><button type="button" class="qh" data-qo="'+esc(n)+'" aria-expanded="'+op+'"><span><b>'+esc(n)+'</b><span class="m">'+N.t+' · '+(k==='none'?N.x:'норма '+N.x)+(cnt>1?' · партий: '+cnt:'')+'</span></span>'+st+'</button>';
+    h+='<div class="qr '+(e?(/^Допущено/.test(f.verdict)?'ok':'no'):'')+'"><button type="button" class="qh" data-qo="'+esc(n)+'" aria-expanded="'+op+'"><span><b>'+esc(n)+(d[3]?'<span class="qnew">новое</span>':'')+'</b><span class="m">'+N.t+' · '+(k==='none'?N.x:'норма '+N.x)+(cnt>1?' · партий: '+cnt:'')+'</span></span>'+st+'</button>';
     if(op){
       var ok=qOk(k,Q.t);
       h+='<div class="qp"><div class="qt"><div class="qv '+(ok===null||Q.t===''?'':ok?'okv':'bad')+'" aria-live="polite">'+(Q.t?esc(Q.t):'<span class="muted">—</span>')+'<small>°C</small></div><div class="small muted" style="width:110px">Партия<br><b>'+qBatch()+'</b><br>ставится сама</div></div>'+
@@ -499,7 +503,7 @@ async function progView(){
     var nf=Object.keys(fr).length;rows.push(['Холодильники',Math.min(Object.keys(fd).length,nf*2),nf*2,'замеров']);
     // бракераж: каждое блюдо дня
     var qd={};(J.quality||[]).forEach(function(f){if(f.dish&&f.verdict!=='Отправлено догреть')qd[f.dish]=1});
-    var inList=QD.filter(function(x){return qd[x[0]]}).length;rows.push(['Бракераж',inList,QD.length,'блюд']);
+    var nq=Object.keys(qd).length;rows.push(['Бракераж',nq?1:0,1,nq?plural(nq,'блюдо','блюда','блюд'):'нет записей']);
     // уборка с фото: каждый пункт чек-листа
     var it=EQ.filter(function(e){return e.point_id===p.id}),ph={};PH.forEach(function(x){if(x.point_id===p.id)ph[x.item_id]=1});
     rows.push(['Уборка с фото',it.filter(function(e){return ph[e.id]}).length,it.length,'пунктов']);
@@ -510,12 +514,12 @@ async function progView(){
     var col=function(v){return v>=90?'var(--ok)':v>=50?'var(--o)':'var(--bad)'};
     html+='<div class="pg-pt"><h3>'+esc(p.name)+' <span class="small muted">'+esc(p.city)+'</span><span class="pc" style="color:'+col(avg)+'">'+avg+'%</span></h3>'+rows.map(function(r){
       var v=r[2]?Math.round(Math.min(1,r[1]/r[2])*100):null;
-      return '<div class="pg-r"><span>'+r[0]+'</span><div class="pg-b"><i style="width:'+(v||0)+'%;background:'+(v==null?'#ccc':col(v))+'"></i></div><span class="v">'+(r[2]?(r[0].indexOf('Генеральная')===0?r[3]:r[1]+' / '+r[2]):'нет списка')+'</span></div>'}).join('')+'</div>';
+      return '<div class="pg-r"><span>'+r[0]+'</span><div class="pg-b"><i style="width:'+(v||0)+'%;background:'+(v==null?'#ccc':col(v))+'"></i></div><span class="v">'+(r[2]?(r[0].indexOf('Генеральная')===0||r[0]==='Бракераж'?r[3]:r[1]+' / '+r[2]):'нет списка')+'</span></div>'}).join('')+'</div>';
   });
   var all=tot.length?Math.round(tot.reduce(function(a,b){return a+b},0)/tot.length):0;
   var low=pts.map(function(p,i){return [p.name,tot[i]]}).sort(function(a,b){return a[1]-b[1]}).slice(0,3).filter(function(x){return x[1]<100});
   q('#pg').innerHTML='<div class="pg-all"><b>'+all+'%</b><div>Общий прогресс сети за '+fmtDay(S.day)+'<br><span class="small" style="color:#d6d6cf">'+plural(pts.length,'точка','точки','точек')+(low.length?' · меньше всего: '+low.map(function(x){return esc(x[0])+' '+x[1]+'%'}).join(', '):'')+'</span></div></div>'+html+
-   '<p class="muted small" style="margin-top:12px">Как считаем: осмотр — каждый сотрудник точки; холодильники — каждый, что мерили за последние 30 дней, утром и вечером; бракераж — блюда ротации на сегодня; уборка — пункты чек-листа; генеральная — хотя бы одна запись в этом месяце.</p>';
+   '<p class="muted small" style="margin-top:12px">Как считаем: осмотр — каждый сотрудник точки; холодильники — каждый, что мерили за последние 30 дней, утром и вечером; бракераж — есть хотя бы одна запись за день (сколько блюд — видно справа); уборка — пункты чек-листа; генеральная — хотя бы одна запись в этом месяце.</p>';
 }
 async function netView(){
   var B=q('#body');B.innerHTML='<h2 style="margin-top:18px">Обзор сети · '+fmtDay(S.day)+'</h2><div class="scroll" id="nt"><p class="muted">Загрузка…</p></div>';

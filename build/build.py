@@ -246,10 +246,11 @@ def qdish():
         elif cat == 'Салаты' or 'салат' in low or re.search(r'панна|котта', low): k = 'cold'
         elif cat == 'Выпечка и десерты': k = 'none'
         else: k = 'hot'
-        g = 'Новые блюда' if cat.startswith('Новые блюда') else cat
-        out.append([n, k, g])
-    order = ['Новые блюда', 'Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Детское', 'Выпечка и десерты']
-    out.sort(key=lambda x: order.index(x[2]) if x[2] in order else 99)
+        new = cat.startswith('Новые блюда')
+        g = {'soup': 'Супы', 'cold': 'Салаты'}.get(k, 'Горячее') if new else cat
+        out.append([n, k, g, 1 if new else 0])
+    order = ['Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Детское', 'Выпечка и десерты']
+    out.sort(key=lambda x: (order.index(x[2]) if x[2] in order else 99, -x[3]))
     return json.dumps(out, ensure_ascii=False)
 wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD).replace('{{QDISH}}', qdish()))
 wr(os.path.join(OUT, 'kb/doc/index.html'), sub(None, rd(os.path.join(SRC, 'doc.html'))).replace('{{HEAD}}', HEAD))
