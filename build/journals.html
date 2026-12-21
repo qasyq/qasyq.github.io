@@ -139,7 +139,7 @@ async function loginCity(){
   if(!LP){var r=await sb.rpc('login_points'); LP=r.data||[]}
   var cities=[];LP.forEach(function(p){if(cities.indexOf(p.city)<0)cities.push(p.city)});
   var c=sessionStorage.getItem('qj-city')||'';
-  $app.innerHTML='<h1>Вход в журналы</h1><p class="muted">Выберите свою точку, найдите себя в списке и введите ПИН.</p>'+
+  $app.innerHTML='<h1>Вход в журналы</h1><p class="muted">Выберите свою точку и найдите себя в списке. <b>Входите впервые?</b> Придумайте ПИН-код из 4 цифр — это ваш личный пароль, запомните его. Дальше входите только с ним.</p>'+
    '<div class="chips" style="margin-top:12px">'+cities.map(function(x){return '<button class="chip" data-c="'+esc(x)+'" aria-pressed="'+(x===c)+'">'+esc(x)+'</button>'}).join('')+'</div>'+
    '<div id="pl">'+(c?LP.filter(function(p){return p.city===c}).map(function(p){return '<button class="row" data-p="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><span class="r">→</span></button>'}).join('')+'<button class="row" id="unas"><span><b>Ещё нет доступа к точке</b><br><span class="small muted">Если вы уже регистрировались и ждёте шефа</span></span><span class="r">→</span></button>':'<p class="muted">Сначала выберите город.</p>')+'</div>'+
    '<div class="card" style="margin-top:18px"><b>Впервые здесь?</b><p class="muted small" style="margin:4px 0 10px">Зарегистрируйтесь: укажите фамилию, имя и город. Шеф откроет вам доступ к точке.</p><button class="btn pri full" id="reg">Я новый сотрудник</button></div>';
@@ -473,6 +473,71 @@ async function pointsSheet(s){
     if(del.length){var d=await sb.from('staff_points').delete().eq('staff_id',s.id).in('point_id',del);if(d.error)return toast('Не удалось сохранить')}
     sh.remove();toast('Доступ обновлён');staffView()};
 }
+/* ---------- импорт сотрудников из Excel (только администратор) ---------- */
+var IMP_MAP={'19 мкр-н дк':'aktau-19','19-2 мкр-н дк':'aktau-19-2','8 мкр-н дк':'aktau-8','19 мкрн цех':'aktau-hub','орбита дк':'kostanay-orbita','орбита цех':'kostanay-orbita-hub','алтай цех':'uk-orbita','гостиный двор дк':'uk-gostiny','домино дк':'uk-domino'};
+var IMP_NEW={'наурыз дк':{id:'kostanay-nauryz',city:'Костанай',name:'Наурыз ДК',hub:false,workshops:['kitchen']}};
+var IMP_SKIP=['центральный офис'];
+var IMP_SKIPCITY=['алматы','астана'];   // эти города пока не подключаем
+function nrm(x){return String(x==null?'':x).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim()}
+function loadXlsx(){return window.XLSX?Promise.resolve():new Promise(function(ok,no){var sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+async function importStaff(file){
+  toast('Читаем файл…');
+  try{await loadXlsx()}catch(e){return toast('Не удалось загрузить модуль Excel')}
+  var wb=XLSX.read(await file.arrayBuffer(),{type:'array'});var rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+  var col=function(r,n){var k=Object.keys(r).filter(function(x){return nrm(x)===n})[0];return k?String(r[k]).trim():''};
+  var P=(await sb.from('points').select('id,city,name')).data||[];var pid={};P.forEach(function(p){pid[p.id]=p});
+  var ST=(await sb.from('staff').select('id,name,role,active,cities')).data||[];
+  var SP=(await sb.from('staff_points').select('staff_id,point_id')).data||[];
+  var byName={};ST.forEach(function(x){byName[nrm(x.name)]=x});
+  var newPts={},skip=[],unknown={},want=[],seen={};
+  rows.forEach(function(r){
+    var last=col(r,'фамилия'),first=col(r,'имя'),pt=nrm(col(r,'точка')),city=col(r,'город');if(!last||!first)return;
+    if(IMP_SKIP.indexOf(pt)>=0||IMP_SKIPCITY.indexOf(nrm(city))>=0){skip.push(first+' '+last);return}
+    var id=IMP_MAP[pt];if(!id&&IMP_NEW[pt]){id=IMP_NEW[pt].id;if(!pid[id])newPts[id]=IMP_NEW[pt]}
+    if(!id){(unknown[col(r,'точка')]=unknown[col(r,'точка')]||[]).push(first+' '+last);return}
+    var ex=byName[nrm(first+' '+last)]||byName[nrm(last+' '+first)];
+    if(ex)seen[ex.id]=1;
+    want.push({first:first,last:last,city:city||((pid[id]||newPts[id]||{}).city),point:id,ex:ex});
+  });
+  var add=want.filter(function(w){return !w.ex}),upd=want.filter(function(w){return w.ex});
+  var moves=upd.filter(function(w){var cur=SP.filter(function(x){return x.staff_id===w.ex.id}).map(function(x){return x.point_id});return w.ex.role==='employee'&&(cur.length!==1||cur[0]!==w.point)||!w.ex.active});
+  var gone=ST.filter(function(x){return x.role==='employee'&&x.active&&!seen[x.id]});
+  var pname=function(id){var p=pid[id]||newPts[id];return p?p.city+', '+p.name:id};
+  var h='<h2>Обновление списка сотрудников</h2><p class="muted small">Файл: '+esc(file.name)+' · строк: '+rows.length+'</p>'+
+   '<div class="card"><b>Новые аккаунты: '+add.length+'</b><div class="small muted">Каждый при первом входе выберет своё имя на своей точке и придумает ПИН.</div></div>'+
+   '<div class="card"><b>Уже в журналах: '+upd.length+'</b><div class="small muted">'+(moves.length?'Точку поменяем / включим доступ: '+moves.length:'Точки совпадают')+'</div></div>'+
+   (Object.keys(newPts).length?'<div class="card"><b>Новые точки: '+Object.keys(newPts).length+'</b><div class="small muted">'+Object.keys(newPts).map(function(k){var p=newPts[k];return esc(p.city+', '+p.name)+(p.hub?' (цех)':'')}).join('<br>')+'</div></div>':'')+
+   (skip.length?'<div class="card"><b>Пропускаем: '+skip.length+'</b><div class="small muted">Алматы, Астана и центральный офис — пока не подключаем.</div></div>':'')+
+   (Object.keys(unknown).length?'<div class="card" style="border-color:var(--bad)"><b>Точка не найдена — пропускаем</b><div class="small muted">'+Object.keys(unknown).map(function(k){return esc(k)+': '+unknown[k].length}).join('<br>')+'</div></div>':'')+
+   (gone.length?'<div class="card"><b>Есть в журналах, но нет в файле: '+gone.length+'</b><div class="small muted">Отметьте тех, кого отключить (уволенные). Записи в журналах останутся.</div><div style="max-height:220px;overflow:auto;margin-top:6px">'+gone.map(function(x){var pts=SP.filter(function(y){return y.staff_id===x.id}).map(function(y){return (pid[y.point_id]||{}).name||y.point_id}).join(', ');return '<label class="row" style="min-height:44px"><input type="checkbox" data-off="'+x.id+'" style="width:22px;height:22px"> <span><b>'+esc(x.name)+'</b><br><span class="small muted">'+esc(pts||'без точки')+'</span></span></label>'}).join('')+'</div></div>':'')+
+   '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" type="button" id="icx">Отмена</button><button class="btn pri" style="flex:1" type="button" id="iok">Применить</button></div>';
+  var sh=sheet(h);
+  q('#icx',sh).onclick=function(){sh.remove()};
+  q('#iok',sh).onclick=async function(){
+    var btn=this;btn.disabled=true;btn.textContent='Сохраняем…';var err=[];
+    var np=Object.keys(newPts).map(function(k,i){var p=newPts[k];return {id:p.id,city:p.city,name:p.name,hub:p.hub,workshops:p.workshops,sort:100+i}});
+    if(np.length){var r1=await sb.from('points').upsert(np);if(r1.error)err.push('точки: '+r1.error.message)}
+    for(var i=0;i<add.length;i+=100){
+      var chunk=add.slice(i,i+100);
+      var r2=await sb.from('staff').insert(chunk.map(function(w){return {name:w.first+' '+w.last,role:'employee',cities:[w.city],active:true}})).select('id,name');
+      if(r2.error){err.push('сотрудники: '+r2.error.message);continue}
+      var ids={};(r2.data||[]).forEach(function(x){ids[nrm(x.name)]=x.id});
+      var r3=await sb.from('staff_points').insert(chunk.map(function(w){return {staff_id:ids[nrm(w.first+' '+w.last)],point_id:w.point}}).filter(function(x){return x.staff_id}));
+      if(r3.error)err.push('доступ: '+r3.error.message);
+    }
+    for(var j=0;j<moves.length;j++){var w=moves[j];
+      if(!w.ex.active)await sb.from('staff').update({active:true}).eq('id',w.ex.id);
+      if(w.ex.role==='employee'){await sb.from('staff_points').delete().eq('staff_id',w.ex.id).neq('point_id',w.point);
+        var r4=await sb.from('staff_points').upsert({staff_id:w.ex.id,point_id:w.point});if(r4.error)err.push(w.first+' '+w.last+': '+r4.error.message)}
+    }
+    var off=[].slice.call(sh.querySelectorAll('[data-off]:checked')).map(function(x){return x.dataset.off});
+    if(off.length){var r5=await sb.from('staff').update({active:false}).in('id',off);if(r5.error)err.push('отключение: '+r5.error.message)}
+    sh.remove();
+    if(err.length){var e2=sheet('<h2>Готово, но с ошибками</h2><p class="small">'+err.map(esc).join('<br>')+'</p><button class="btn full" id="ex2">Закрыть</button>');q('#ex2',e2).onclick=function(){e2.remove()}}
+    else toast('Готово: новых '+add.length+', обновлено '+moves.length+(off.length?', отключено '+off.length:''));
+    var me=await sb.rpc('whoami');if(me.data)S.me=me.data;render();
+  };
+}
 async function staffView(){
   var B=q('#body');B.innerHTML='<h2 style="margin-top:18px">Сотрудники точки</h2><p class="muted small">Сброс ПИН: сотрудник при следующем входе придумает новый.</p><div id="sb"><p class="muted">Загрузка…</p></div>';
   var r=await sb.from('staff_points').select('staff_id,workshops,staff(id,name,role,active,pin_set_at)').eq('point_id',S.point);
@@ -481,7 +546,9 @@ async function staffView(){
   html+=list.map(function(x){var s=x.staff;return '<div class="row"><div><b>'+esc(s.name)+'</b><div class="small muted">'+ROLE[s.role]+(s.active?'':' · отключён')+' · '+(s.pin_set_at?'ПИН задан':'ПИН не задан')+'</div></div><span class="r"><button class="btn" style="min-height:36px;font-size:13px" data-pt="'+s.id+'">Точки</button> <button class="btn" style="min-height:36px;font-size:13px" data-rp="'+s.id+'">Сбросить ПИН</button> <button class="btn" style="min-height:36px;font-size:13px" data-rm="'+s.id+'">Убрать</button></span></div>'}).join('');
   var pend=await sb.rpc('pending_staff',{c:point().city});var pl=pend.data||[];
   if(pl.length)html='<div class="card" style="border-color:var(--o)"><b>Ждут доступа · '+esc(point().city)+'</b><div class="small muted">Новые сотрудники зарегистрировались сами. Отметьте их точки.</div>'+pl.map(function(x){return '<div class="row"><div><b>'+esc(x.name)+'</b><div class="small muted">с '+fmtDay(new Date(Date.parse(x.created_at)+5*3600e3).toISOString().slice(0,10))+'</div></div><span class="r"><button class="btn pri" style="min-height:36px;font-size:13px" data-pn="'+x.id+'">Дать доступ</button></span></div>'}).join('')+'</div>'+html;
+  if(S.me.role==='admin')html='<div class="card"><b>Список сотрудников из Excel</b><div class="small muted">Колонки: Фамилия, Имя, Точка, Город. Создаст аккаунты и откроет каждому доступ к его точке. Сначала покажем, что изменится.</div><button class="btn pri full" style="margin-top:10px" id="imp">Загрузить файл</button><input type="file" id="impf" accept=".xlsx,.xls,.csv" class="hide"></div>'+html;
   q('#sb').innerHTML=html;
+  if(q('#imp')){q('#imp').onclick=function(){q('#impf').click()};q('#impf').onchange=function(){if(this.files[0])importStaff(this.files[0])}}
   q('#sb').querySelectorAll('[data-pn]').forEach(function(b){b.onclick=function(){var x=pl.filter(function(y){return y.id===b.dataset.pn})[0];pointsSheet(x)}});
   q('#add').onsubmit=async function(ev){ev.preventDefault();var n=this.name.value.trim();if(!n)return;var ins=await sb.from('staff').insert({name:n,role:'employee'}).select('id').single();if(ins.error)return toast('Не удалось добавить');var sp=await sb.from('staff_points').insert({staff_id:ins.data.id,point_id:S.point});toast(sp.error?'Добавлен, но без доступа к точке':'Сотрудник добавлен');await staffView();pointsSheet({id:ins.data.id,name:n})};
   q('#sb').querySelectorAll('[data-pt]').forEach(function(b){b.onclick=function(){var x=list.filter(function(y){return y.staff.id===b.dataset.pt})[0];pointsSheet(x.staff)}});
