@@ -101,7 +101,7 @@ var sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefres
 var $app=document.getElementById('app');
 var J=[
  {id:'inspection',t:'Утренний осмотр и допуск',s:'Осмотр',h:'Перед сменой'},
- {id:'fridges',t:'Температура холодильников',s:'Холодильники',h:'Начало и конец смены'},
+ {id:'fridges',t:'Температура холодильников',s:'Холодильники',h:'Утром перед сменой и вечером, с фото термометра'},
  {id:'quality',t:'Бракераж готовой продукции',s:'Бракераж',h:'Температура каждой партии'},
  {id:'general',t:'Генеральная уборка',s:'Генеральная',h:'Раз в месяц'},
  {id:'daily',t:'Ежедневная уборка',s:'Уборка с фото',h:'Ежедневно, в конце смены'}];
@@ -246,6 +246,7 @@ async function journal(){
   var ph=await sb.from('photos').select('id,entry_id,path').eq('point_id',S.point).eq('day',S.day).not('entry_id','is',null);
   var phBy={};(ph.data||[]).forEach(function(x){(phBy[x.entry_id]=phBy[x.entry_id]||[]).push(x)});
   if(S.j==='quality'){Q.list=list;Q.ph=phBy;return qDraw()}
+  if(S.j==='fridges'){Fr.list=list;Fr.ph=phBy;Fr.open=null;return frLoad()}
   var html='';
   if(S.j==='inspection'){
     var ro=await sb.rpc('point_roster',{p:S.point}); var roster=ro.data||[];
@@ -362,17 +363,140 @@ async function qSave(verdict,org,note,keep){
   else{Q.open=null;Q.tv={};Q.pi=0;Q.iss=false;Q.sel=[];Q.note='';toast('Сохранено')}
   qDraw();counts();
 }
+/* ---------- холодильники ----------
+   пока замеры вручную (до датчиков): утром перед сменой и вечером, у каждого замера — фото термометра */
+var FE={hot:'🔥',meat:'🥩',peeling:'🥔',cutting:'🔪',molding:'🥟',salad:'🥗',warehouse:'📦',logistics:'🚚',kitchen:'🍳'};
+var FK={fridge:['Холодильник',2,6],chamber:['Холодильная камера',2,6],freezer:['Морозильник / мороз. камера',null,-18]};
+var FA=['Отрегулировали термостат','Перенесли продукты','Вызвали мастера','Другое'];
+var FC={'Утро':'Утро / начало смены','Вечер':'Вечер / конец смены'};
+var Fr={list:[],ph:{},items:[],open:null,t:'',file:null,url:null,act:'',note:'',chk:null,ws:null,busy:false};
+function frNorm(f){return f.tmin!=null&&f.tmax!=null?'от +'+f.tmin+' до +'+f.tmax+'°':f.tmax!=null?'не выше '+(f.tmax>0?'+':'')+f.tmax+'°':f.tmin!=null?'не ниже +'+f.tmin+'°':'без нормы'}
+function frOk(f,t){if(t===''||t==null||t==='-')return null;var v=+String(t).replace(',','.');if(isNaN(v))return null;if(f.tmin!=null&&v<f.tmin)return false;if(f.tmax!=null&&v>f.tmax)return false;return true}
+function frChk(){if(!Fr.chk)Fr.chk=(S.day===today()&&+nowTime().slice(0,2)>=14)?'Вечер':'Утро';return Fr.chk}
+function frLast(id,chk){for(var i=0;i<Fr.list.length;i++){var f=Fr.list[i].fields||{};if(f.fridgeId===id&&f.check===FC[chk])return Fr.list[i]}return null}
+function frGroups(){var g={},o=[];Fr.items.forEach(function(f){if(!g[f.workshop]){g[f.workshop]=[];o.push(f.workshop)}g[f.workshop].push(f)});return {g:g,o:o}}
+function frWs(o){if(o.length<2)return o[0]||null;if(Fr.ws&&o.indexOf(Fr.ws)>=0)return Fr.ws;var v='';try{v=localStorage.getItem('qj-fws')||''}catch(e){}if(o.indexOf(v)>=0)return v;var p=point(),my=(p&&p.my_workshops)||[];for(var i=0;i<my.length;i++)if(o.indexOf(my[i])>=0)return my[i];return o[0]}
+async function frLoad(){
+  var r=await sb.from('fridges').select('*').eq('point_id',S.point).lte('active_from',S.day).order('workshop').order('sort').order('name');
+  Fr.items=(r.data||[]).filter(function(f){return !f.retired_on||f.retired_on>S.day});
+  var p=point(),W=(p&&p.workshops)||[];Fr.items.sort(function(a,b){return (W.indexOf(a.workshop)-W.indexOf(b.workshop))||(a.sort-b.sort)||a.name.localeCompare(b.name,'ru',{numeric:true})});
+  frDraw();
+}
+function frDraw(){
+  var G=frGroups(),ws=frWs(G.o),chk=frChk(),cur=G.g[ws]||[];
+  var cnt=function(list,c){return list.filter(function(f){return frLast(f.id,c)}).length};
+  var h='<p class="qprog">Замер 2 раза в день: утром перед сменой и вечером. К каждому замеру — фото термометра.</p>';
+  h+='<div class="qcat" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+['Утро','Вечер'].map(function(c){var n=cnt(Fr.items,c);return '<button type="button" class="qc" data-fc="'+c+'" aria-pressed="'+(chk===c)+'"><i aria-hidden="true">'+(c==='Утро'?'☀️':'🌙')+'</i><b>'+c+'</b><span>'+n+' из '+Fr.items.length+(n&&n===Fr.items.length?' ✓':'')+'</span></button>'}).join('')+'</div>';
+  if(G.o.length>1)h+='<div class="qcat">'+G.o.map(function(w){var l=G.g[w],n=cnt(l,chk);return '<button type="button" class="qc" data-fw="'+esc(w)+'" aria-pressed="'+(w===ws)+'"><i aria-hidden="true">'+(FE[w]||'❄️')+'</i><b>'+esc(WS[w]||w)+'</b><span>'+n+' / '+l.length+(n===l.length?' ✓':'')+'</span></button>'}).join('')+'</div>';
+  if(!Fr.items.length)h+='<p class="muted" style="margin-top:12px">Список холодильников пуст.'+(boss()?' Добавьте их кнопкой ниже.':' Попросите шефа добавить холодильники.')+'</p>';
+  if(G.o.length>1&&ws)h+='<p class="qg">'+esc((FE[ws]||'')+' '+(WS[ws]||ws))+' · '+chk.toLowerCase()+'</p>';
+  cur.forEach(function(f){
+    var e=frLast(f.id,chk),x=e?e.fields:null,op=Fr.open===f.id,ok=x&&x.state!=='Отклонение';
+    var st=!e?'<span class="tag o">Не отмечено</span>':'<span class="tag '+(ok?'ok':'bad')+'">'+(ok?'✓ ':'')+esc(x.temperature)+'° · '+fmtTime(e.saved_at)+'</span>';
+    h+='<div class="qr '+(e?(ok?'ok':'no'):'')+'"><button type="button" class="qh" data-fo="'+f.id+'" aria-expanded="'+op+'"><span><b>'+esc(f.name)+'</b><span class="m">норма '+frNorm(f)+(e&&!ok&&x.correction?'<br>'+esc(x.correction):'')+'</span></span>'+st+'</button>';
+    if(op){
+      var t=Fr.t,o=frOk(f,t);
+      h+='<div class="qp"><div class="qt"><div class="qv '+(o===null?'':o?'okv':'bad')+'" aria-live="polite">'+(t?esc(t):'<span class="muted">—</span>')+'<small>°C</small></div><div class="small muted" style="width:110px">'+(f.kind==='freezer'?'Морозилка:<br>не забудьте <b>минус</b>':'Норма<br><b>'+frNorm(f)+'</b>')+'</div></div>'+
+       '<div class="qk">'+['1','2','3','⌫','4','5','6','-','7','8','9','.'].map(function(k){return '<button type="button" data-fk="'+k+'" aria-label="'+(k==='⌫'?'Стереть':k==='-'?'Минус':k)+'">'+k+'</button>'}).join('')+'<button type="button" class="w" data-fk="C">Очистить</button><button type="button" class="w" data-fk="0">0</button></div>';
+      h+='<div class="qa"><button type="button" class="btn '+(Fr.file?'':'dark')+'" data-fp="1" style="flex:1 1 100%">'+(Fr.file?'📷 Фото термометра ✓ · переснять':'📷 Сфотографировать термометр')+'</button></div>'+(Fr.url?'<img src="'+Fr.url+'" alt="Фото термометра" style="width:96px;height:96px;object-fit:cover;border-radius:10px;margin-top:8px">':'');
+      if(o===false)h+='<div class="qw">Температура вне нормы. Что сделали?</div><div class="seg">'+FA.map(function(a){return '<button type="button" data-fa="'+esc(a)+'" aria-pressed="'+(Fr.act===a)+'">'+esc(a)+'</button>'}).join('')+'</div><label class="f">Комментарий'+(Fr.act==='Другое'?'':' <span class="muted small">необязательно</span>')+'<textarea id="fn" rows="2">'+esc(Fr.note)+'</textarea></label><p class="small muted" style="margin:6px 0 0">Через 30–60 минут перемерьте этот холодильник ещё раз.</p>';
+      var need=!t||o===null?'Введите температуру':!Fr.file?'Сделайте фото термометра':(o===false&&!Fr.act)?'Выберите, что сделали':'';
+      h+='<div class="qa"><button class="btn pri" type="button" data-fs="1" '+(need?'disabled':'')+'>'+(need?esc(need):'✓ Сохранить замер')+'</button></div></div>';
+    }
+    h+='</div>';
+  });
+  if(boss())h+='<button class="btn full" style="margin-top:14px" id="fman">⚙ Список холодильников точки</button>';
+  h+='<button class="btn full" style="margin-top:8px" id="fprn">🖨 Журнал за месяц — печать</button>';
+  h+='<input type="file" accept="image/*" capture="environment" class="hide" id="fcam">';
+  h+='<h3 style="margin-top:22px">Журнал за день · '+plural(Fr.list.length,'запись','записи','записей')+'</h3>';
+  h+=Fr.list.length?Fr.list.map(function(e){return entryCard(e,Fr.ph[e.id])}).join(''):'<p class="muted">Записей пока нет.</p>';
+  var jb=q('#jb');jb.innerHTML=h;
+  q('#fcam',jb).onchange=function(){var f=this.files[0];if(!f)return;if(Fr.url)URL.revokeObjectURL(Fr.url);Fr.file=f;Fr.url=URL.createObjectURL(f);frDraw()};
+  var mb=q('#fman',jb);if(mb)mb.onclick=frManage;
+  q('#fprn',jb).onclick=frPrint;
+  jb.querySelectorAll('[data-del]').forEach(function(b){b.onclick=async function(){if(!confirmBox('Удалить запись?'))return;var r2=await sb.from('entries').update({deleted:true}).eq('id',b.dataset.del);if(r2.error)return toast('Не удалось удалить');toast('Запись удалена');render()}});
+  jb.querySelectorAll('[data-ph]').forEach(function(b){b.onclick=function(){showPhoto(b.dataset.ph)}});
+  jb.onclick=frClick;
+}
+function frReset(){Fr.t='';Fr.act='';Fr.note='';if(Fr.url)URL.revokeObjectURL(Fr.url);Fr.file=null;Fr.url=null}
+function frClick(ev){
+  var b=ev.target.closest('button');if(!b||Fr.busy)return;var d=b.dataset;
+  var nt=q('#fn');if(nt)Fr.note=nt.value;
+  if(d.fc){Fr.chk=d.fc;Fr.open=null;frReset();return frDraw()}
+  if(d.fw){Fr.ws=d.fw;try{localStorage.setItem('qj-fws',d.fw)}catch(e){}Fr.open=null;frReset();return frDraw()}
+  if(d.fo){Fr.open=Fr.open===d.fo?null:d.fo;frReset();return frDraw()}
+  if(d.fk){var k=d.fk,t=Fr.t;if(k==='⌫')t=t.slice(0,-1);else if(k==='C')t='';else if(k==='-')t=t.charAt(0)==='-'?t.slice(1):'-'+t;else if(k==='.'){if(t.indexOf('.')<0)t+=(t&&t!=='-'?'':'0')+'.'}else if(t.replace(/[-.]/g,'').length<3)t+=k;Fr.t=t;return frDraw()}
+  if(d.fp){return q('#fcam').click()}
+  if(d.fa){Fr.act=d.fa;return frDraw()}
+  if(d.fs)return frSave();
+}
+async function frSave(){
+  var f=Fr.items.filter(function(x){return x.id===Fr.open})[0];if(!f)return;
+  var o=frOk(f,Fr.t);if(o===null||!Fr.file||(o===false&&!Fr.act))return;
+  var chk=frChk();
+  var x={equipment:f.name,fridgeId:f.id,area:WS[f.workshop]||f.workshop,check:FC[chk],measuredAt:nowTime(),range:frNorm(f),temperature:String(Fr.t).replace(',','.'),state:o?'В норме':'Отклонение'};
+  if(o===false)x.correction=Fr.act+(Fr.note.trim()?': '+Fr.note.trim():'');
+  else if(Fr.note.trim())x.note=Fr.note.trim();
+  Fr.busy=true;toast('Сохраняем…');
+  var r=await sb.from('entries').insert({point_id:S.point,journal:'fridges',day:S.day,fields:x,author_id:S.me.id,author_name:S.me.name}).select('*').single();
+  if(r.error){Fr.busy=false;return toast('Не удалось сохранить. Попробуйте ещё раз.')}
+  var up=await uploadPhoto(Fr.file,{entry_id:r.data.id});
+  Fr.busy=false;
+  if(!up){await sb.from('entries').update({deleted:true}).eq('id',r.data.id);return toast('Фото не загрузилось — замер не сохранён. Попробуйте ещё раз.')}
+  Fr.list.unshift(r.data);(Fr.ph[r.data.id]=[]).push({path:S.point+'/'+S.day});
+  var G=frGroups(),l=G.g[f.workshop]||[],nx=l.filter(function(y){return !frLast(y.id,chk)})[0];
+  Fr.open=nx?nx.id:null;frReset();
+  toast(o?'Сохранено':'Сохранено с отклонением — не забудьте перемерить');
+  frDraw();counts();
+  var ph=await sb.from('photos').select('id,entry_id,path').eq('entry_id',r.data.id);Fr.ph[r.data.id]=ph.data||[];
+}
+async function frManage(){
+  var p=point(),W=(p.workshops||['kitchen']);
+  var r=await sb.from('fridges').select('*').eq('point_id',S.point).is('retired_on',null).order('workshop').order('sort');var L=r.data||[];
+  var tsel=function(v){return '<select name="kind">'+Object.keys(FK).map(function(k){return '<option value="'+k+'"'+(k===v?' selected':'')+'>'+FK[k][0]+' ('+frNorm({tmin:FK[k][1],tmax:FK[k][2]})+')</option>'}).join('')+'</select>'};
+  var sh=sheet('<h2>Холодильники точки</h2><p class="muted small">'+esc(p.name)+'. Переименуйте под свои (например, «Холодильник 2 — Liebherr у окна»), добавьте недостающие, лишние снимите.</p>'+
+   '<form class="card" id="fad"><b>Добавить</b>'+(W.length>1?'<label class="f">Цех<select name="ws">'+W.map(function(w){return '<option value="'+w+'"'+(w===Fr.ws?' selected':'')+'>'+esc(WS[w]||w)+'</option>'}).join('')+'</select></label>':'')+'<label class="f">Название<input name="name" required placeholder="Например, Холодильник 5"></label><label class="f">Тип и норма'+tsel('fridge')+'</label><button class="btn pri full" style="margin-top:10px">Добавить</button></form>'+
+   '<div id="fl">'+L.map(function(f){return '<div class="row"><div><b>'+esc(f.name)+'</b><div class="small muted">'+esc(WS[f.workshop]||f.workshop)+' · '+frNorm(f)+'</div></div><span class="r"><button class="btn" style="min-height:36px;font-size:13px" data-fe="'+f.id+'">Изменить</button> <button class="btn" style="min-height:36px;font-size:13px" data-fr="'+f.id+'">Снять</button></span></div>'}).join('')+'</div><button class="btn full" style="margin-top:12px" id="fcl">Готово</button>');
+  q('#fcl',sh).onclick=function(){sh.remove();frLoad()};
+  q('#fad',sh).onsubmit=async function(ev){ev.preventDefault();var k=this.kind.value,ws=this.ws?this.ws.value:W[0];var mx=L.filter(function(f){return f.workshop===ws}).reduce(function(a,f){return Math.max(a,f.sort)},0);
+    var r2=await sb.from('fridges').insert({point_id:S.point,workshop:ws,name:this.name.value.trim(),kind:k,tmin:FK[k][1],tmax:FK[k][2],sort:mx+1,active_from:S.day<today()?S.day:today()});toast(r2.error?'Не удалось добавить':'Добавлено');sh.remove();frManage()};
+  sh.querySelectorAll('[data-fr]').forEach(function(b){b.onclick=async function(){if(!confirmBox('Снять холодильник с журнала? Старые замеры останутся.'))return;await sb.from('fridges').update({retired_on:today()}).eq('id',b.dataset.fr);toast('Снят с журнала');sh.remove();frManage()}});
+  sh.querySelectorAll('[data-fe]').forEach(function(b){b.onclick=function(){var f=L.filter(function(x){return x.id===b.dataset.fe})[0];sh.remove();
+    var s2=sheet('<form id="fed"><h2>'+esc(f.name)+'</h2><label class="f">Название<input name="name" required value="'+esc(f.name)+'"></label><label class="f">Тип и норма'+tsel(f.kind)+'</label><label class="f">Своя норма: от, °<input name="tmin" inputmode="decimal" value="'+(f.tmin==null?'':f.tmin)+'"></label><label class="f">до, °<input name="tmax" inputmode="decimal" value="'+(f.tmax==null?'':f.tmax)+'"></label><p class="small muted">Тип подставит норму сам; поля «от / до» меняйте, только если у холодильника своя норма.</p><div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn" id="x">Отмена</button><button class="btn pri" style="flex:1">Сохранить</button></div></form>');
+    var fm=q('#fed',s2);fm.kind.onchange=function(){var k=FK[this.value];fm.tmin.value=k[1]==null?'':k[1];fm.tmax.value=k[2]==null?'':k[2]};
+    q('#x',s2).onclick=function(){s2.remove();frManage()};
+    fm.onsubmit=async function(ev){ev.preventDefault();var n=function(v){v=String(v).trim().replace(',','.');return v===''||isNaN(+v)?null:+v};
+      var r3=await sb.from('fridges').update({name:fm.name.value.trim(),kind:fm.kind.value,tmin:n(fm.tmin.value),tmax:n(fm.tmax.value)}).eq('id',f.id);toast(r3.error?'Не удалось сохранить':'Сохранено');s2.remove();frManage()}}});
+}
+async function frPrint(){
+  var w=window.open('','_blank');if(!w)return toast('Разрешите всплывающие окна');w.document.write('<p style="font:14px Arial">Готовим журнал…</p>');
+  var m=S.day.slice(0,7),y=+m.slice(0,4),mo=+m.slice(5,7),nd=new Date(y,mo,0).getDate(),last=m+'-'+String(nd).padStart(2,'0');
+  var R=await Promise.all([sb.from('fridges').select('*').eq('point_id',S.point).lte('active_from',last).order('workshop').order('sort'),
+    sb.from('entries').select('day,fields,saved_at,author_name').eq('point_id',S.point).eq('journal','fridges').eq('deleted',false).gte('day',m+'-01').lte('day',last).order('saved_at')]);
+  var FL=(R[0].data||[]).filter(function(f){return !f.retired_on||f.retired_on>m+'-01'}),E=R[1].data||[];
+  var v={};E.forEach(function(e){var f=e.fields||{};if(!f.fridgeId)return;var c=/^Утро/.test(f.check||'')?'у':/^Вечер/.test(f.check||'')?'в':'';if(c)v[e.day+'|'+f.fridgeId+'|'+c]=f});
+  var p=point(),W=p.workshops||[],g={},o=[];FL.forEach(function(f){if(!g[f.workshop]){g[f.workshop]=[];o.push(f.workshop)}g[f.workshop].push(f)});o.sort(function(a,b){return W.indexOf(a)-W.indexOf(b)});
+  var MN=['','январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+  var cell=function(f){if(!f)return '<td></td>';var bad=f.state==='Отклонение';return '<td'+(bad?' class="b" title="'+esc(f.correction||'')+'"':'')+'>'+esc(f.temperature)+(bad?'*':'')+'</td>'};
+  var html='<meta charset="utf-8"><title>Журнал температуры холодильного оборудования</title><style>@page{size:A4 landscape;margin:10mm}body{font:11px Arial;margin:0}h2{font-size:15px;margin:0 0 2px}h3{font-size:13px;margin:12px 0 4px}table{border-collapse:collapse;width:100%;page-break-inside:auto}td,th{border:1px solid #888;padding:2px 3px;text-align:center}th{background:#eee}.b{background:#fbe5e2;font-weight:bold}.sec{page-break-after:always}.sec:last-child{page-break-after:auto}</style>';
+  o.forEach(function(ws){var l=g[ws];
+    html+='<div class="sec"><h2>Журнал учёта температурного режима холодильного оборудования</h2><div>'+esc(p.city+' · '+p.name)+' · '+MN[mo]+' '+y+'</div><h3>'+esc(WS[ws]||ws)+'</h3><table><tr><th rowspan="2">Дата</th>'+l.map(function(f){return '<th colspan="2">'+esc(f.name)+'<br><span style="font-weight:normal">'+frNorm(f)+'</span></th>'}).join('')+'</tr><tr>'+l.map(function(){return '<th>утро</th><th>вечер</th>'}).join('')+'</tr>';
+    for(var d=1;d<=nd;d++){var ds=m+'-'+String(d).padStart(2,'0');html+='<tr><td>'+String(d).padStart(2,'0')+'.'+m.slice(5,7)+'</td>'+l.map(function(f){return cell(v[ds+'|'+f.id+'|у'])+cell(v[ds+'|'+f.id+'|в'])}).join('')+'</tr>'}
+    html+='</table><p>* — отклонение от нормы, принятые меры в электронном журнале. Каждый замер подтверждён фото термометра.</p><p>Ответственный: ____________________ подпись ________</p></div>'});
+  if(!o.length)html+='<p>Нет холодильников.</p>';
+  w.document.open();w.document.write(html);w.document.close();setTimeout(function(){w.print()},300);
+}
 function confirmBox(t){return window.confirm?window.confirm(t):true}
 var LBL={employee:'Сотрудник',shift:'Смена',area:'Цех / помещение',well:'Жалоб на самочувствие нет',noCold:'Кашля и насморка нет',noInjuries:'Поражений и порезов на руках нет',uniform:'Одежда и руки в порядке',decision:'Допуск к работе',
- equipment:'Холодильник / морозильник',check:'Замер',measuredAt:'Время замера',range:'Допустимо, °',temperature:'Температура, °',correction:'Отклонение и решение',
+ equipment:'Холодильник / морозильник',check:'Замер',measuredAt:'Время замера',range:'Допустимо, °',temperature:'Температура, °',correction:'Отклонение и решение',state:'Состояние',
  dish:'Блюдо',batch:'Партия',norm:'Норма',org:'Органолептика',verdict:'Допуск к реализации',note:'Комментарий',stage:'Этап',zone:'Зона',walls:'Стены / двери',shelves:'Полки / стеллажи',corners:'Труднодоступные места',agent:'Средство',performer:'Кто выполнил'};
 function entryCard(e,phs){
   var f=e.fields||{};var head='';
   if(e.journal==='inspection')head=esc(f.employee)+' · '+esc(f.area||'')+' <span class="tag '+(f.decision==='Допущен'?'ok':'bad')+'">'+esc(f.decision||'')+'</span>';
-  else if(e.journal==='fridges')head='№ '+esc(f.equipment)+' · '+esc(f.check||'')+' · <b>'+esc(f.temperature)+' °C</b>';
+  else if(e.journal==='fridges')head=(f.fridgeId?'':'№ ')+esc(f.equipment)+' · '+esc(f.check||'')+' · <b>'+esc(f.temperature)+' °C</b>'+(f.state?' <span class="tag '+(f.state==='В норме'?'ok':'bad')+'">'+esc(f.state)+'</span>':'');
   else if(e.journal==='quality')head=esc(f.dish)+' · партия '+esc(f.batch)+(f.temperature?' · <b>'+esc(f.temperature)+(/°/.test(f.temperature)?'':' °C')+'</b>':'')+(f.verdict?' <span class="tag '+(/^Допущено/.test(f.verdict)?'ok':'bad')+'">'+esc(f.verdict)+'</span>':'');
   else head=esc(f.zone||'')+' · '+esc(f.area||'');
-  var keys=Object.keys(f).filter(function(k){return k!=='employeeId'&&LBL[k]});
+  var keys=Object.keys(f).filter(function(k){return k!=='employeeId'&&k!=='fridgeId'&&LBL[k]});
   return '<div class="card"><div>'+head+'</div><div class="small muted" style="margin-top:6px">'+keys.map(function(k){return LBL[k]+': '+esc(f[k])}).join(' · ')+'</div>'+
    ((phs||[]).length?'<div style="margin-top:8px">'+phs.map(function(p){return '<button class="btn" data-ph="'+esc(p.path)+'">Фото</button> '}).join('')+'</div>':'')+
    '<div class="small muted" style="margin-top:6px">'+esc(e.author_name||'')+' · '+fmtDay(e.day)+' · '+fmtTime(e.saved_at)+(boss()||e.author_id===S.me.id?' · <button class="btn" style="min-height:30px;padding:0 8px;font-size:12px" data-del="'+e.id+'">Удалить</button>':'')+'</div></div>';
@@ -573,21 +697,22 @@ async function progView(){
     sb.from('entries').select('point_id,fields').in('point_id',ids).eq('journal','fridges').eq('deleted',false).gte('day',d30).lte('day',S.day),
     sb.from('entries').select('point_id').in('point_id',ids).eq('journal','general').eq('deleted',false).gte('day',m1).lte('day',S.day),
     sb.from('equipment').select('id,point_id,active_from,retired_on').in('point_id',ids).lte('active_from',S.day),
-    sb.from('photos').select('point_id,item_id').in('point_id',ids).eq('day',S.day).is('entry_id',null).is('replaced_by',null)
+    sb.from('photos').select('point_id,item_id').in('point_id',ids).eq('day',S.day).is('entry_id',null).is('replaced_by',null),
+    sb.from('fridges').select('id,point_id,active_from,retired_on').in('point_id',ids).lte('active_from',S.day)
   ].concat(pts.map(function(p){return sb.rpc('point_roster',{p:p.id})})));
-  var E=R[0].data||[],F30=R[1].data||[],G=R[2].data||[],EQ=(R[3].data||[]).filter(function(e){return !e.retired_on||e.retired_on>S.day}),PH=R[4].data||[];
+  var FRL=(R[5].data||[]).filter(function(f){return !f.retired_on||f.retired_on>S.day}),E=R[0].data||[],F30=R[1].data||[],G=R[2].data||[],EQ=(R[3].data||[]).filter(function(e){return !e.retired_on||e.retired_on>S.day}),PH=R[4].data||[];
   var tot=[],html='';
   pts.forEach(function(p,i){
-    var roster=(R[5+i].data||[]),mine=E.filter(function(e){return e.point_id===p.id});
+    var roster=(R[6+i].data||[]),mine=E.filter(function(e){return e.point_id===p.id});
     var J={};mine.forEach(function(e){(J[e.journal]=J[e.journal]||[]).push(e.fields||{})});
     var rows=[];
     // осмотр: каждый сотрудник точки
     var insp={};(J.inspection||[]).forEach(function(f){insp[f.employeeId||f.employee]=1});
     rows.push(['Осмотр',roster.filter(function(x){return insp[x.id]}).length,roster.length,'сотр.']);
-    // холодильники: каждый холодильник утром и вечером (список — все, что мерили за 30 дней)
-    var fr={};F30.filter(function(e){return e.point_id===p.id}).forEach(function(e){if(e.fields&&e.fields.equipment)fr[String(e.fields.equipment).trim()]=1});
-    var fd={};(J.fridges||[]).forEach(function(f){var c=/^Утро/.test(f.check||'')?'у':/^Вечер/.test(f.check||'')?'в':'';if(c)fd[String(f.equipment).trim()+c]=1});
-    var nf=Object.keys(fr).length;rows.push(['Холодильники',Math.min(Object.keys(fd).length,nf*2),nf*2,'замеров']);
+    // холодильники: каждый холодильник из списка точки — утром и вечером
+    var fl=FRL.filter(function(f){return f.point_id===p.id}),fd={};
+    (J.fridges||[]).forEach(function(f){var c=/^Утро/.test(f.check||'')?'у':/^Вечер/.test(f.check||'')?'в':'';if(c&&f.fridgeId)fd[f.fridgeId+c]=1});
+    rows.push(['Холодильники',fl.filter(function(f){return fd[f.id+'у']}).length+fl.filter(function(f){return fd[f.id+'в']}).length,fl.length*2,'замеров']);
     // бракераж: каждое блюдо дня
     var qd={};(J.quality||[]).forEach(function(f){if(f.dish&&f.verdict!=='Отправлено догреть')qd[f.dish]=1});
     var nq=Object.keys(qd).length;rows.push(['Бракераж',nq?1:0,1,nq?plural(nq,'блюдо','блюда','блюд'):'нет записей']);
@@ -606,7 +731,7 @@ async function progView(){
   var all=tot.length?Math.round(tot.reduce(function(a,b){return a+b},0)/tot.length):0;
   var low=pts.map(function(p,i){return [p.name,tot[i]]}).sort(function(a,b){return a[1]-b[1]}).slice(0,3).filter(function(x){return x[1]<100});
   q('#pg').innerHTML='<div class="pg-all"><b>'+all+'%</b><div>Общий прогресс сети за '+fmtDay(S.day)+'<br><span class="small" style="color:#d6d6cf">'+plural(pts.length,'точка','точки','точек')+(low.length?' · меньше всего: '+low.map(function(x){return esc(x[0])+' '+x[1]+'%'}).join(', '):'')+'</span></div></div>'+html+
-   '<p class="muted small" style="margin-top:12px">Как считаем: осмотр — каждый сотрудник точки; холодильники — каждый, что мерили за последние 30 дней, утром и вечером; бракераж — есть хотя бы одна запись за день (сколько блюд — видно справа); уборка — пункты чек-листа; генеральная — хотя бы одна запись в этом месяце.</p>';
+   '<p class="muted small" style="margin-top:12px">Как считаем: осмотр — каждый сотрудник точки; холодильники — каждый из списка точки утром и вечером; бракераж — есть хотя бы одна запись за день (сколько блюд — видно справа); уборка — пункты чек-листа; генеральная — хотя бы одна запись в этом месяце.</p>';
 }
 async function netView(){
   var B=q('#body');B.innerHTML='<h2 style="margin-top:18px">Обзор сети · '+fmtDay(S.day)+'</h2><div class="scroll" id="nt"><p class="muted">Загрузка…</p></div>';
