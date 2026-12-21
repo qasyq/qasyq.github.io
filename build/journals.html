@@ -61,6 +61,23 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
 th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
 .scroll{overflow-x:auto}
 .hide{display:none!important}
+.qprog{background:var(--o);border-radius:14px;padding:14px;margin-top:12px;color:#1a1a1a}
+.qprog b{font:800 20px Manrope,sans-serif}.qbar{height:10px;background:rgb(0 0 0/.18);border-radius:99px;overflow:hidden;margin-top:8px}.qbar i{display:block;height:100%;background:#1a1a1a;border-radius:99px}
+.qg{margin:16px 0 2px;font:800 13px Manrope,sans-serif;color:var(--mut)}
+.qr{background:#fff;border:1px solid var(--line);border-radius:14px;margin-top:8px;overflow:hidden}
+.qr.ok{border-color:#9fd3b0}.qr.no{border-color:var(--bad)}
+.qh{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:10px 14px;border:0;background:none;text-align:left}
+.qh b{font-weight:600;display:block}.qh .m{font-size:13px;color:var(--mut)}.qh .tag{margin-left:auto;flex:none}
+.qp{padding:0 14px 14px;border-top:1px solid var(--line)}
+.qt{display:flex;gap:10px;align-items:center;margin-top:12px}
+.qv{flex:1;font:800 40px/1 Manrope,sans-serif;padding:10px 14px;border-radius:12px;background:var(--paper);border:2px solid var(--line);min-height:64px;display:flex;align-items:center}
+.qv small{font:600 16px Inter,sans-serif;color:var(--mut);margin-left:6px}.qv.okv{border-color:var(--ok)}.qv.bad{border-color:var(--bad);color:var(--bad)}
+.qk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.qk button{min-height:50px;border-radius:12px;border:1px solid var(--line);background:#fff;font:700 22px Manrope,sans-serif}
+.qk button.w{grid-column:span 2;font-size:15px}
+.qa{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.qa .btn{flex:1 1 140px;min-height:52px}.qa .btn.pri{flex:2 1 200px;font-size:17px}
+.qw{margin-top:10px;padding:10px 12px;border-radius:12px;background:#fbe5e2;color:var(--bad);font-weight:600;font-size:14px}
+.qd{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 12px}.qd span,.qd button{font-size:13px;padding:6px 10px;border-radius:10px;background:var(--paper);border:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head>
 <body><nav class="qp-bar" aria-label="Портал QASYQ"><a href="{{BASE}}/"><span class="qp-q">Q</span>← Главная</a><span class="qp-sec">Санитарные журналы</span></nav>
@@ -216,6 +233,7 @@ async function journal(){
   var list=r.data||[];
   var ph=await sb.from('photos').select('id,entry_id,path').eq('point_id',S.point).eq('day',S.day).not('entry_id','is',null);
   var phBy={};(ph.data||[]).forEach(function(x){(phBy[x.entry_id]=phBy[x.entry_id]||[]).push(x)});
+  if(S.j==='quality'){Q.list=list;Q.ph=phBy;return qDraw()}
   var html='';
   if(S.j==='inspection'){
     var ro=await sb.rpc('point_roster',{p:S.point}); var roster=ro.data||[];
@@ -233,15 +251,94 @@ async function journal(){
   q('#jb').querySelectorAll('[data-del]').forEach(function(b){b.onclick=async function(){if(!confirmBox('Удалить запись?'))return;var r2=await sb.from('entries').update({deleted:true}).eq('id',b.dataset.del);if(r2.error)return toast('Не удалось удалить');toast('Запись удалена');render()}});
   q('#jb').querySelectorAll('[data-ph]').forEach(function(b){b.onclick=function(){showPhoto(b.dataset.ph)}});
 }
+/* ---------- бракераж: список блюд на сегодня ---------- */
+var QD={{QDISH}};
+var QN={hot:{t:'Горячее блюдо',min:65,x:'не ниже +65°'},soup:{t:'Суп',min:75,x:'не ниже +75°'},cold:{t:'Холодное',max:14,x:'не выше +14°'},none:{t:'Без замера',x:'температура по желанию'}};
+var QO=['Внешний вид','Цвет','Запах','Вкус','Консистенция'];
+var Q={list:[],ph:{},open:null,t:'',iss:false,sel:[],note:'',flt:'Все',busy:false};
+function qLast(n){for(var i=0;i<Q.list.length;i++){if((Q.list[i].fields||{}).dish===n)return Q.list[i]}return null}
+function qFin(n){var e=qLast(n);return e&&e.fields.verdict!=='Отправлено догреть'}
+function qOk(k,t){if(t===''||t==='-')return k==='none'?true:null;var v=+String(t).replace(',','.');var N=QN[k];if(N.min!=null)return v>=N.min;if(N.max!=null)return v<=N.max;return true}
+function qArea(){var A=areas();if(A.length===1)return A[0];var v='';try{v=localStorage.getItem('qj-qarea')||''}catch(e){}return A.indexOf(v)>=0?v:''}
+function qDraw(){
+  var A=areas(),ar=qArea(),total=QD.length,done=QD.filter(function(d){return qFin(d[0])}).length;
+  var groups=['Все','Осталось'];QD.forEach(function(d){if(groups.indexOf(d[2])<0)groups.push(d[2])});
+  var h='<div class="qprog"><b>Отмечено '+done+' из '+total+'</b><span style="float:right;font-weight:600">'+(done===total?'Всё отмечено ✓':'Осталось '+(total-done))+'</span><div class="qbar"><i style="width:'+(total?done/total*100:0)+'%"></i></div></div>';
+  if(A.length>1)h+='<label class="f">Цех / помещение</label><div class="seg" id="qar">'+A.map(function(a){return '<button type="button" data-qa="'+esc(a)+'" aria-pressed="'+(a===ar)+'">'+esc(a)+'</button>'}).join('')+'</div>';
+  h+='<div class="chips" style="margin-top:12px">'+groups.map(function(g){return '<button class="chip" data-qf="'+esc(g)+'" aria-pressed="'+(Q.flt===g)+'">'+esc(g)+'</button>'}).join('')+'</div>';
+  var g='';
+  QD.forEach(function(d){
+    var n=d[0],k=d[1],N=QN[k];
+    if(Q.flt==='Осталось'&&qFin(n)&&Q.open!==n)return;
+    if(Q.flt!=='Все'&&Q.flt!=='Осталось'&&d[2]!==Q.flt)return;
+    if(d[2]!==g){g=d[2];h+='<h3 class="qg">'+esc(g)+'</h3>'}
+    var e=qLast(n),f=e?e.fields:null,op=Q.open===n,cnt=Q.list.filter(function(x){return x.fields.dish===n}).length;
+    var st=!e?'<span class="tag o">Не отмечено</span>':(/^Допущено/.test(f.verdict)?'<span class="tag ok">✓ '+(f.temperature?esc(f.temperature)+'° · ':'')+fmtTime(e.saved_at)+'</span>':'<span class="tag bad">'+esc(f.verdict)+'</span>');
+    h+='<div class="qr '+(e?(/^Допущено/.test(f.verdict)?'ok':'no'):'')+'"><button type="button" class="qh" data-qo="'+esc(n)+'" aria-expanded="'+op+'"><span><b>'+esc(n)+'</b><span class="m">'+N.t+' · '+(k==='none'?N.x:'норма '+N.x)+(cnt>1?' · партий: '+cnt:'')+'</span></span>'+st+'</button>';
+    if(op){
+      var ok=qOk(k,Q.t);
+      h+='<div class="qp"><div class="qt"><div class="qv '+(ok===null||Q.t===''?'':ok?'okv':'bad')+'" aria-live="polite">'+(Q.t?esc(Q.t):'<span class="muted">—</span>')+'<small>°C</small></div><div class="small muted" style="width:110px">Партия<br><b>'+qBatch()+'</b><br>ставится сама</div></div>'+
+       '<div class="qk">'+['1','2','3','⌫','4','5','6','-','7','8','9','.'].map(function(x){return '<button type="button" data-qk="'+x+'" aria-label="'+(x==='⌫'?'Стереть':x==='-'?'Минус':x)+'">'+x+'</button>'}).join('')+'<button type="button" class="w" data-qk="C">Очистить</button><button type="button" class="w" data-qk="0">0</button></div>';
+      if(ok===false)h+='<div class="qw">Температура не по норме ('+N.x+'). Запишем только с решением:</div><div class="qa"><button class="btn dark" type="button" data-qs="reheat">'+(k==='cold'?'Охладили — перемерить':'Догрели — перемерить')+'</button><button class="btn" type="button" data-qs="off">Списали партию</button></div>';
+      else if(Q.iss){h+='<div class="seg" style="margin-top:10px">'+QO.map(function(x){return '<button type="button" data-qi="'+x+'" aria-pressed="'+(Q.sel.indexOf(x)>=0)+'">'+x+'</button>'}).join('')+'</div><label class="f">Что не так<textarea id="qn" rows="2">'+esc(Q.note)+'</textarea></label>'+photoField('Фото')+
+        '<div class="qa"><button class="btn pri" type="button" data-qs="issue" '+(Q.sel.length&&ok?'':'disabled')+'>Записать с замечанием</button><button class="btn" type="button" data-qs="noissue">Отмена</button></div>';}
+      else h+='<div class="qa"><button class="btn pri" type="button" data-qs="ok" '+(ok?'':'disabled')+'>✓ Соответствует</button><button class="btn" type="button" data-qs="issue1" '+(ok?'':'disabled')+'>Замечание</button></div>';
+      h+='</div>';
+    } else if(e) h+='<div class="qd"><span>Партия '+esc(f.batch)+'</span><span>'+esc(f.org||'')+'</span><span>'+esc(e.author_name||'')+'</span><button type="button" data-qo="'+esc(n)+'" data-more="1">+ ещё партия</button></div>';
+    h+='</div>';
+  });
+  h+='<button class="btn full" style="margin-top:14px" id="new">Другое блюдо — ввести вручную</button>';
+  h+='<h3 style="margin-top:22px">Журнал за день · '+plural(Q.list.length,'запись','записи','записей')+'</h3><p class="muted small">Для проверки: «Выгрузка» → «Бракераж» → печать или таблица.</p>';
+  h+=Q.list.length?Q.list.map(function(e){return entryCard(e,Q.ph[e.id])}).join(''):'<p class="muted">Записей пока нет.</p>';
+  var jb=q('#jb');jb.innerHTML=h;
+  if(Q.open&&Q.iss){bindPhoto(jb);if(jb._photo){var pb=q('#pfb',jb);if(pb)pb.textContent='Фото выбрано ✓ · заменить'}}
+  q('#new',jb).onclick=function(){form('quality')};
+  jb.querySelectorAll('[data-del]').forEach(function(b){b.onclick=async function(){if(!confirmBox('Удалить запись?'))return;var r2=await sb.from('entries').update({deleted:true}).eq('id',b.dataset.del);if(r2.error)return toast('Не удалось удалить');toast('Запись удалена');render()}});
+  jb.querySelectorAll('[data-ph]').forEach(function(b){b.onclick=function(){showPhoto(b.dataset.ph)}});
+  jb.onclick=qClick;
+}
+function qBatch(){var p=S.day.split('-');return p[2]+'.'+p[1]+'-'+String(Q.list.length+1).padStart(2,'0')}
+function qClick(ev){
+  var b=ev.target.closest('button');if(!b||Q.busy)return;
+  var d=b.dataset;
+  if(d.qa){try{localStorage.setItem('qj-qarea',d.qa)}catch(e){}return qDraw()}
+  if(d.qf){Q.flt=d.qf;return qDraw()}
+  if(d.qo){q('#jb')._photo=null;Q.open=(Q.open===d.qo&&!d.more)?null:d.qo;Q.t='';Q.iss=false;Q.sel=[];Q.note='';return qDraw()}
+  if(d.qk){var k=d.qk,t=Q.t;if(k==='⌫')t=t.slice(0,-1);else if(k==='C')t='';else if(k==='-')t=t.charAt(0)==='-'?t.slice(1):'-'+t;else if(k==='.'){if(t.indexOf('.')<0)t+=(t&&t!=='-'?'':'0')+'.'}else if(t.replace(/[-.]/g,'').length<3)t+=k;Q.t=t;return qDraw()}
+  if(d.qi){var nt=q('#qn');if(nt)Q.note=nt.value;var i=Q.sel.indexOf(d.qi);if(i<0)Q.sel.push(d.qi);else Q.sel.splice(i,1);return qDraw()}
+  var a=d.qs;if(!a)return;
+  if(a==='issue1'){Q.iss=true;return qDraw()}
+  if(a==='noissue'){Q.iss=false;Q.sel=[];return qDraw()}
+  var nt2=q('#qn');if(nt2)Q.note=nt2.value.trim();
+  if(a==='ok')return qSave('Допущено','Соответствует');
+  if(a==='issue')return qSave('Допущено с замечанием','Замечание: '+Q.sel.join(', '),Q.note);
+  if(a==='reheat')return qSave('Отправлено догреть','Не по температуре',null,true);
+  if(a==='off')return qSave('Списано','Не по температуре');
+}
+async function qSave(verdict,org,note,keep){
+  var A=areas(),ar=qArea();if(A.length>1&&!ar)return toast('Выберите цех / помещение');
+  var dd=QD.filter(function(x){return x[0]===Q.open})[0];
+  var f={dish:Q.open,batch:keep?'—':qBatch(),temperature:Q.t,norm:QN[dd[1]].x,org:org,verdict:verdict,area:ar||A[0]};if(note)f.note=note;
+  var file=(q('#jb')._photo)||null;
+  Q.busy=true;
+  var r=await sb.from('entries').insert({point_id:S.point,journal:'quality',day:S.day,fields:f,author_id:S.me.id,author_name:S.me.name}).select('*').single();
+  Q.busy=false;
+  if(r.error)return toast('Не удалось сохранить. Попробуйте ещё раз.');
+  if(file){var up=await uploadPhoto(file,{entry_id:r.data.id});if(!up)toast('Запись сохранена, но фото не загрузилось')}
+  Q.list.unshift(r.data);q('#jb')._photo=null;
+  if(keep){Q.t='';toast('Записано: отправлено догреть. Перемерьте и отметьте снова');}
+  else{Q.open=null;Q.t='';Q.iss=false;Q.sel=[];Q.note='';toast('Сохранено')}
+  qDraw();counts();
+}
 function confirmBox(t){return window.confirm?window.confirm(t):true}
 var LBL={employee:'Сотрудник',shift:'Смена',area:'Цех / помещение',well:'Жалоб на самочувствие нет',noCold:'Кашля и насморка нет',noInjuries:'Поражений и порезов на руках нет',uniform:'Одежда и руки в порядке',decision:'Допуск к работе',
  equipment:'Холодильник / морозильник',check:'Замер',measuredAt:'Время замера',range:'Допустимо, °',temperature:'Температура, °',correction:'Отклонение и решение',
- dish:'Блюдо',batch:'Партия',zone:'Зона',walls:'Стены / двери',shelves:'Полки / стеллажи',corners:'Труднодоступные места',agent:'Средство',performer:'Кто выполнил'};
+ dish:'Блюдо',batch:'Партия',norm:'Норма',org:'Органолептика',verdict:'Допуск к реализации',note:'Комментарий',zone:'Зона',walls:'Стены / двери',shelves:'Полки / стеллажи',corners:'Труднодоступные места',agent:'Средство',performer:'Кто выполнил'};
 function entryCard(e,phs){
   var f=e.fields||{};var head='';
   if(e.journal==='inspection')head=esc(f.employee)+' · '+esc(f.area||'')+' <span class="tag '+(f.decision==='Допущен'?'ok':'bad')+'">'+esc(f.decision||'')+'</span>';
   else if(e.journal==='fridges')head='№ '+esc(f.equipment)+' · '+esc(f.check||'')+' · <b>'+esc(f.temperature)+' °C</b>';
-  else if(e.journal==='quality')head=esc(f.dish)+' · партия '+esc(f.batch)+' · <b>'+esc(f.temperature)+' °C</b>';
+  else if(e.journal==='quality')head=esc(f.dish)+' · партия '+esc(f.batch)+(f.temperature?' · <b>'+esc(f.temperature)+' °C</b>':'')+(f.verdict?' <span class="tag '+(/^Допущено/.test(f.verdict)?'ok':'bad')+'">'+esc(f.verdict)+'</span>':'');
   else head=esc(f.zone||'')+' · '+esc(f.area||'');
   var keys=Object.keys(f).filter(function(k){return k!=='employeeId'&&LBL[k]});
   return '<div class="card"><div>'+head+'</div><div class="small muted" style="margin-top:6px">'+keys.map(function(k){return LBL[k]+': '+esc(f[k])}).join(' · ')+'</div>'+

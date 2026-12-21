@@ -224,7 +224,34 @@ for f in os.listdir(os.path.join(SRC, 'root')):
 for f in ('kb-192.png', 'kb-512.png'):
     shutil.copy2(os.path.join(KB, 'assets', f), os.path.join(OUT, f.replace('kb-', 'icon-')))
 os.makedirs(os.path.join(OUT, 'journals'), exist_ok=True)
-wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD))
+# бракераж: список блюд на сегодня = блюда, которые сейчас на странице фотокарточек (ротация + продаются)
+def qdish():
+    cards = json.load(open(os.path.join(SRC, 'cards', 'cards.json'), encoding='utf-8'))
+    out, seen = [], set()
+    for c in cards:
+        cat, n = c.get('cat'), c['name']
+        if not cat or n in seen: continue
+        m = re.search(r'ввод (\d+) (\w+)', cat)
+        if m:   # блюда следующей недели в бракераж не берём, пока не наступил день ввода
+            import datetime as _dt
+            MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря']
+            now = _dt.datetime.utcnow() + _dt.timedelta(hours=5)
+            if m.group(2) in MON:
+                d = _dt.date(now.year, MON.index(m.group(2)) + 1, int(m.group(1)))
+                if (d - now.date()).days > 180: d = d.replace(year=d.year - 1)
+                if (now.date() - d).days < -180: d = d.replace(year=d.year + 1)
+                if d > now.date(): continue
+        seen.add(n); low = n.lower()
+        if cat == 'Супы' or re.search(r'суп|борщ|бульон', low): k = 'soup'
+        elif cat == 'Салаты' or 'салат' in low or re.search(r'панна|котта', low): k = 'cold'
+        elif cat == 'Выпечка и десерты': k = 'none'
+        else: k = 'hot'
+        g = 'Новые блюда' if cat.startswith('Новые блюда') else cat
+        out.append([n, k, g])
+    order = ['Новые блюда', 'Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Детское', 'Выпечка и десерты']
+    out.sort(key=lambda x: order.index(x[2]) if x[2] in order else 99)
+    return json.dumps(out, ensure_ascii=False)
+wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD).replace('{{QDISH}}', qdish()))
 wr(os.path.join(OUT, 'kb/doc/index.html'), sub(None, rd(os.path.join(SRC, 'doc.html'))).replace('{{HEAD}}', HEAD))
 open(os.path.join(OUT, '.nojekyll'), 'w').close()
 os.makedirs(os.path.join(OUT, 'i18n'), exist_ok=True)
