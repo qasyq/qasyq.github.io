@@ -263,41 +263,55 @@ async function journal(){
   q('#jb').querySelectorAll('[data-del]').forEach(function(b){b.onclick=async function(){if(!confirmBox('Удалить запись?'))return;var r2=await sb.from('entries').update({deleted:true}).eq('id',b.dataset.del);if(r2.error)return toast('Не удалось удалить');toast('Запись удалена');render()}});
   q('#jb').querySelectorAll('[data-ph]').forEach(function(b){b.onclick=function(){showPhoto(b.dataset.ph)}});
 }
-/* ---------- бракераж: список блюд на сегодня ---------- */
+/* ---------- бракераж ----------
+   хаб (цех): полуфабрикаты горячего и салатного цеха, нормы готовности (в толще продукта);
+   ДК (логист догревает и отдаёт): готовые блюда, нормы отдачи; блюдо из нескольких ПФ — каждую часть отдельно */
 var QD={{QDISH}};
+var QDK={{QDISHDK}};
 var QN={meat:{t:'Мясо, птица',min:85,x:'в толще не ниже +85°'},hot:{t:'Горячее',min:65,x:'не ниже +65°'},soup:{t:'Суп',min:75,x:'не ниже +75°'},cold:{t:'Холодное',max:6,x:'не выше +6°'},none:{t:'Без замера',x:'температура по желанию'}};
+var QS={hot:{min:65,x:'не ниже +65°'},soup:{min:75,x:'не ниже +75°'},cold:{max:14,x:'не выше +14°'},none:{x:'температура по желанию'}};
 var QO=['Внешний вид','Цвет','Запах','Вкус','Консистенция'];
-var Q={list:[],ph:{},open:null,t:'',iss:false,sel:[],note:'',flt:'Горячее',busy:false};
+var Q={list:[],ph:{},open:null,tv:{},pi:0,iss:false,sel:[],note:'',flt:'Горячее',busy:false};
 var QC=[['Горячее','🍲','Горячее'],['Супы','🥣','Супы'],['Салаты','🥗','Салаты'],['Завтраки и сэндвичи','🥪','Завтраки'],['Детское','🧸','Детское'],['Выпечка и десерты','🧁','Выпечка, десерты']];
+function qHub(){var p=point();return !!(p&&p.hub)}
+function qItems(){
+  if(qHub())return QD.map(function(d){return {n:d[0],cat:d[2],nw:d[3],sub:d[4]&&d[4].length?'для: '+d[4].join(', '):'',ws:d[5],parts:[[d[0],d[1]]],N:QN}});
+  return QDK.map(function(d){return {n:d[0],cat:d[1],nw:d[2],sub:d[3].length>1?'по частям: '+d[3].map(function(x){return x[0]}).join(' + '):'',ws:'',parts:d[3],N:QS}});
+}
 function qLast(n){for(var i=0;i<Q.list.length;i++){if((Q.list[i].fields||{}).dish===n)return Q.list[i]}return null}
 function qFin(n){var e=qLast(n);return e&&e.fields.verdict!=='Отправлено догреть'}
-function qOk(k,t){if(t===''||t==='-')return k==='none'?true:null;var v=+String(t).replace(',','.');var N=QN[k];if(N.min!=null)return v>=N.min;if(N.max!=null)return v<=N.max;return true}
+function qOne(N,k,t){if(t==null||t===''||t==='-')return k==='none'?true:null;var v=+String(t).replace(',','.');var r=N[k];if(r.min!=null)return v>=r.min;if(r.max!=null)return v<=r.max;return true}
+function qState(it){var res=true;for(var i=0;i<it.parts.length;i++){var o=qOne(it.N,it.parts[i][1],Q.tv[i]);if(o===false)return false;if(o===null)res=null}return res}
 function qArea(){var A=areas();if(A.length===1)return A[0];var v='';try{v=localStorage.getItem('qj-qarea')||''}catch(e){}return A.indexOf(v)>=0?v:''}
 function qDraw(){
   var A=areas(),ar=qArea(),wsf=ar==='Салатный цех'?'salad':ar==='Горячий цех'?'hot':null;
-  var QL=QD.filter(function(d){return !wsf||d[5]===wsf});
-  var cats=QC.filter(function(c){return QL.some(function(d){return d[2]===c[0]})});
+  var QL=qItems().filter(function(d){return !wsf||!d.ws||d.ws===wsf});
+  var cats=QC.filter(function(c){return QL.some(function(d){return d.cat===c[0]})});
   if(!cats.some(function(c){return c[0]===Q.flt})&&cats.length)Q.flt=cats[0][0];
-  var dn=QD.filter(function(d){return qFin(d[0])}).length;
-  var h='<p class="qprog">Сегодня отмечено: '+plural(dn,'блюдо','блюда','блюд')+'</p>';
+  var dn=QL.filter(function(d){return qFin(d.n)}).length;
+  var h='<p class="qprog">'+(qHub()?'Цех: проверка готовности полуфабрикатов':'Выдача: температура перед отдачей')+' · сегодня отмечено: '+plural(dn,'позиция','позиции','позиций')+'</p>';
   if(A.length>1)h+='<label class="f">Цех / помещение</label><div class="seg" id="qar">'+A.map(function(a){return '<button type="button" data-qa="'+esc(a)+'" aria-pressed="'+(a===ar)+'">'+esc(a)+'</button>'}).join('')+'</div>';
-  h+='<div class="qcat">'+cats.map(function(c){var m=QL.filter(function(d){return d[2]===c[0]&&qFin(d[0])}).length;return '<button type="button" class="qc" data-qf="'+esc(c[0])+'" aria-pressed="'+(Q.flt===c[0])+'"><i aria-hidden="true">'+c[1]+'</i><b>'+esc(c[2])+'</b><span>'+(m?'отмечено '+m:'&nbsp;')+'</span></button>'}).join('')+'</div>';
-  QL.forEach(function(d){
-    var n=d[0],k=d[1],N=QN[k];
-    if(d[2]!==Q.flt)return;
-    var e=qLast(n),f=e?e.fields:null,op=Q.open===n,cnt=Q.list.filter(function(x){return x.fields.dish===n}).length;
-    var st=!e?'<span class="tag o">Не отмечено</span>':(/^Допущено/.test(f.verdict)?'<span class="tag ok">✓ '+(f.temperature?esc(f.temperature)+'° · ':'')+fmtTime(e.saved_at)+'</span>':'<span class="tag bad">'+esc(f.verdict)+'</span>');
-    h+='<div class="qr '+(e?(/^Допущено/.test(f.verdict)?'ok':'no'):'')+'"><button type="button" class="qh" data-qo="'+esc(n)+'" aria-expanded="'+op+'"><span><b>'+esc(n)+(d[3]?'<span class="qnew">новое</span>':'')+'</b><span class="m">'+(k==='none'?N.x:'норма '+N.x)+(cnt>1?' · партий: '+cnt:'')+(d[4]&&d[4].length?'<br>для: '+esc(d[4].join(', ')):'')+'</span></span>'+st+'</button>';
+  h+='<div class="qcat">'+cats.map(function(c){var m=QL.filter(function(d){return d.cat===c[0]&&qFin(d.n)}).length;return '<button type="button" class="qc" data-qf="'+esc(c[0])+'" aria-pressed="'+(Q.flt===c[0])+'"><i aria-hidden="true">'+c[1]+'</i><b>'+esc(c[2])+'</b><span>'+(m?'отмечено '+m:'&nbsp;')+'</span></button>'}).join('')+'</div>';
+  QL.forEach(function(it){
+    if(it.cat!==Q.flt)return;
+    var n=it.n,e=qLast(n),f=e?e.fields:null,op=Q.open===n,cnt=Q.list.filter(function(x){return x.fields.dish===n}).length;
+    var one=it.parts.length===1,k0=it.parts[0][1],nm=one?(k0==='none'?it.N.none.x:'норма '+it.N[k0].x):'норма '+it.N.hot.x+' для каждой части';
+    var st=!e?'<span class="tag o">Не отмечено</span>':(/^Допущено/.test(f.verdict)?'<span class="tag ok">✓ '+(f.temperature&&one?esc(f.temperature)+'° · ':'')+fmtTime(e.saved_at)+'</span>':'<span class="tag bad">'+esc(f.verdict)+'</span>');
+    h+='<div class="qr '+(e?(/^Допущено/.test(f.verdict)?'ok':'no'):'')+'"><button type="button" class="qh" data-qo="'+esc(n)+'" aria-expanded="'+op+'"><span><b>'+esc(n)+(it.nw?'<span class="qnew">новое</span>':'')+'</b><span class="m">'+nm+(cnt>1?' · партий: '+cnt:'')+(it.sub?'<br>'+esc(it.sub):'')+'</span></span>'+st+'</button>';
     if(op){
-      var ok=qOk(k,Q.t);
-      h+='<div class="qp"><div class="qt"><div class="qv '+(ok===null||Q.t===''?'':ok?'okv':'bad')+'" aria-live="polite">'+(Q.t?esc(Q.t):'<span class="muted">—</span>')+'<small>°C</small></div><div class="small muted" style="width:110px">Партия<br><b>'+qBatch()+'</b><br>ставится сама</div></div>'+
+      var ok=qState(it),pi=Math.min(Q.pi,it.parts.length-1),t=Q.tv[pi]||'',o1=qOne(it.N,it.parts[pi][1],t);
+      h+='<div class="qp">';
+      if(!one)h+='<div class="seg" style="margin-top:12px">'+it.parts.map(function(p,i){var v=Q.tv[i],oo=qOne(it.N,p[1],v);return '<button type="button" data-qp="'+i+'" aria-pressed="'+(i===pi)+'" style="'+(oo===false?'color:var(--bad);':'')+'">'+esc(p[0])+(v?': '+esc(v)+'°':'')+(oo===true&&v?' ✓':'')+'</button>'}).join('')+'</div><p class="small muted" style="margin:6px 0 0">'+esc(it.parts[pi][0])+' · '+(it.parts[pi][1]==='none'?it.N.none.x:'норма '+it.N[it.parts[pi][1]].x)+'</p>';
+      h+='<div class="qt"><div class="qv '+(o1===null||t===''?'':o1?'okv':'bad')+'" aria-live="polite">'+(t?esc(t):'<span class="muted">—</span>')+'<small>°C</small></div><div class="small muted" style="width:110px">Партия<br><b>'+qBatch()+'</b><br>ставится сама</div></div>'+
        '<div class="qk">'+['1','2','3','⌫','4','5','6','-','7','8','9','.'].map(function(x){return '<button type="button" data-qk="'+x+'" aria-label="'+(x==='⌫'?'Стереть':x==='-'?'Минус':x)+'">'+x+'</button>'}).join('')+'<button type="button" class="w" data-qk="C">Очистить</button><button type="button" class="w" data-qk="0">0</button></div>';
-      if(ok===false)h+='<div class="qw">Температура не по норме ('+N.x+'). Запишем только с решением:</div><div class="qa"><button class="btn dark" type="button" data-qs="reheat">'+(k==='cold'?'Охладили — перемерить':'Догрели — перемерить')+'</button><button class="btn" type="button" data-qs="off">Списали партию</button></div>';
+      if(!one&&o1!==null&&pi<it.parts.length-1&&ok===null)h+='<div class="qa"><button class="btn dark" type="button" data-qp="'+(pi+1)+'">Дальше: '+esc(it.parts[pi+1][0])+'</button></div>';
+      if(ok===false){var bad=it.parts.filter(function(p,i){return qOne(it.N,p[1],Q.tv[i])===false})[0];var cold=bad&&bad[1]==='cold';
+        h+='<div class="qw">Температура не по норме'+(one?'':' ('+esc(bad[0])+')')+'. Запишем только с решением:</div><div class="qa"><button class="btn dark" type="button" data-qs="reheat">'+(cold?'Охладили — перемерить':'Догрели — перемерить')+'</button><button class="btn" type="button" data-qs="off">Списали партию</button></div>';}
       else if(Q.iss){h+='<div class="seg" style="margin-top:10px">'+QO.map(function(x){return '<button type="button" data-qi="'+x+'" aria-pressed="'+(Q.sel.indexOf(x)>=0)+'">'+x+'</button>'}).join('')+'</div><label class="f">Что не так<textarea id="qn" rows="2">'+esc(Q.note)+'</textarea></label>'+photoField('Фото')+
         '<div class="qa"><button class="btn pri" type="button" data-qs="issue" '+(Q.sel.length&&ok?'':'disabled')+'>Записать с замечанием</button><button class="btn" type="button" data-qs="noissue">Отмена</button></div>';}
       else h+='<div class="qa"><button class="btn pri" type="button" data-qs="ok" '+(ok?'':'disabled')+'>✓ Соответствует</button><button class="btn" type="button" data-qs="issue1" '+(ok?'':'disabled')+'>Замечание</button></div>';
       h+='</div>';
-    } else if(e) h+='<div class="qd"><span>Партия '+esc(f.batch)+'</span><span>'+esc(f.org||'')+'</span><span>'+esc(e.author_name||'')+'</span><button type="button" data-qo="'+esc(n)+'" data-more="1">+ ещё партия</button></div>';
+    } else if(e) h+='<div class="qd"><span>Партия '+esc(f.batch)+'</span>'+(one?'':'<span>'+esc(f.temperature||'')+'</span>')+'<span>'+esc(f.org||'')+'</span><span>'+esc(e.author_name||'')+'</span><button type="button" data-qo="'+esc(n)+'" data-more="1">+ ещё партия</button></div>';
     h+='</div>';
   });
   h+='<button class="btn full" style="margin-top:14px" id="new">Другое блюдо — ввести вручную</button>';
@@ -311,13 +325,15 @@ function qDraw(){
   jb.onclick=qClick;
 }
 function qBatch(){var p=S.day.split('-');return p[2]+'.'+p[1]+'-'+String(Q.list.length+1).padStart(2,'0')}
+function qCur(){return qItems().filter(function(x){return x.n===Q.open})[0]}
 function qClick(ev){
   var b=ev.target.closest('button');if(!b||Q.busy)return;
   var d=b.dataset;
   if(d.qa){try{localStorage.setItem('qj-qarea',d.qa)}catch(e){}return qDraw()}
   if(d.qf){Q.flt=d.qf;return qDraw()}
-  if(d.qo){q('#jb')._photo=null;Q.open=(Q.open===d.qo&&!d.more)?null:d.qo;Q.t='';Q.iss=false;Q.sel=[];Q.note='';return qDraw()}
-  if(d.qk){var k=d.qk,t=Q.t;if(k==='⌫')t=t.slice(0,-1);else if(k==='C')t='';else if(k==='-')t=t.charAt(0)==='-'?t.slice(1):'-'+t;else if(k==='.'){if(t.indexOf('.')<0)t+=(t&&t!=='-'?'':'0')+'.'}else if(t.replace(/[-.]/g,'').length<3)t+=k;Q.t=t;return qDraw()}
+  if(d.qo){q('#jb')._photo=null;Q.open=(Q.open===d.qo&&!d.more)?null:d.qo;Q.tv={};Q.pi=0;Q.iss=false;Q.sel=[];Q.note='';return qDraw()}
+  if(d.qp!=null&&d.qp!==''){Q.pi=+d.qp;return qDraw()}
+  if(d.qk){var k=d.qk,t=Q.tv[Q.pi]||'';if(k==='⌫')t=t.slice(0,-1);else if(k==='C')t='';else if(k==='-')t=t.charAt(0)==='-'?t.slice(1):'-'+t;else if(k==='.'){if(t.indexOf('.')<0)t+=(t&&t!=='-'?'':'0')+'.'}else if(t.replace(/[-.]/g,'').length<3)t+=k;Q.tv[Q.pi]=t;return qDraw()}
   if(d.qi){var nt=q('#qn');if(nt)Q.note=nt.value;var i=Q.sel.indexOf(d.qi);if(i<0)Q.sel.push(d.qi);else Q.sel.splice(i,1);return qDraw()}
   var a=d.qs;if(!a)return;
   if(a==='issue1'){Q.iss=true;return qDraw()}
@@ -330,8 +346,11 @@ function qClick(ev){
 }
 async function qSave(verdict,org,note,keep){
   var A=areas(),ar=qArea();if(A.length>1&&!ar)return toast('Выберите цех / помещение');
-  var dd=QD.filter(function(x){return x[0]===Q.open})[0];
-  var f={dish:Q.open,batch:keep?'—':qBatch(),temperature:Q.t,norm:QN[dd[1]].x,org:org,verdict:verdict,area:ar||A[0]};if(note)f.note=note;
+  var it=qCur();if(!it)return;
+  var one=it.parts.length===1;
+  var temp=one?(Q.tv[0]||''):it.parts.map(function(p,i){return p[0]+' '+(Q.tv[i]||'—')+'°'}).join(' · ');
+  var norm=one?it.N[it.parts[0][1]].x:it.parts.map(function(p){return p[0]+' '+it.N[p[1]].x}).join(' · ');
+  var f={dish:Q.open,batch:keep?'—':qBatch(),temperature:temp,norm:norm,org:org,verdict:verdict,area:ar||A[0],stage:qHub()?'Цех':'Выдача'};if(note)f.note=note;
   var file=(q('#jb')._photo)||null;
   Q.busy=true;
   var r=await sb.from('entries').insert({point_id:S.point,journal:'quality',day:S.day,fields:f,author_id:S.me.id,author_name:S.me.name}).select('*').single();
@@ -339,19 +358,19 @@ async function qSave(verdict,org,note,keep){
   if(r.error)return toast('Не удалось сохранить. Попробуйте ещё раз.');
   if(file){var up=await uploadPhoto(file,{entry_id:r.data.id});if(!up)toast('Запись сохранена, но фото не загрузилось')}
   Q.list.unshift(r.data);q('#jb')._photo=null;
-  if(keep){Q.t='';toast('Записано: отправлено догреть. Перемерьте и отметьте снова');}
-  else{Q.open=null;Q.t='';Q.iss=false;Q.sel=[];Q.note='';toast('Сохранено')}
+  if(keep){var bi=it.parts.map(function(p,i){return qOne(it.N,p[1],Q.tv[i])}).indexOf(false);if(bi>=0){Q.tv[bi]='';Q.pi=bi}toast('Записано: отправлено догреть. Перемерьте и отметьте снова');}
+  else{Q.open=null;Q.tv={};Q.pi=0;Q.iss=false;Q.sel=[];Q.note='';toast('Сохранено')}
   qDraw();counts();
 }
 function confirmBox(t){return window.confirm?window.confirm(t):true}
 var LBL={employee:'Сотрудник',shift:'Смена',area:'Цех / помещение',well:'Жалоб на самочувствие нет',noCold:'Кашля и насморка нет',noInjuries:'Поражений и порезов на руках нет',uniform:'Одежда и руки в порядке',decision:'Допуск к работе',
  equipment:'Холодильник / морозильник',check:'Замер',measuredAt:'Время замера',range:'Допустимо, °',temperature:'Температура, °',correction:'Отклонение и решение',
- dish:'Блюдо',batch:'Партия',norm:'Норма',org:'Органолептика',verdict:'Допуск к реализации',note:'Комментарий',zone:'Зона',walls:'Стены / двери',shelves:'Полки / стеллажи',corners:'Труднодоступные места',agent:'Средство',performer:'Кто выполнил'};
+ dish:'Блюдо',batch:'Партия',norm:'Норма',org:'Органолептика',verdict:'Допуск к реализации',note:'Комментарий',stage:'Этап',zone:'Зона',walls:'Стены / двери',shelves:'Полки / стеллажи',corners:'Труднодоступные места',agent:'Средство',performer:'Кто выполнил'};
 function entryCard(e,phs){
   var f=e.fields||{};var head='';
   if(e.journal==='inspection')head=esc(f.employee)+' · '+esc(f.area||'')+' <span class="tag '+(f.decision==='Допущен'?'ok':'bad')+'">'+esc(f.decision||'')+'</span>';
   else if(e.journal==='fridges')head='№ '+esc(f.equipment)+' · '+esc(f.check||'')+' · <b>'+esc(f.temperature)+' °C</b>';
-  else if(e.journal==='quality')head=esc(f.dish)+' · партия '+esc(f.batch)+(f.temperature?' · <b>'+esc(f.temperature)+' °C</b>':'')+(f.verdict?' <span class="tag '+(/^Допущено/.test(f.verdict)?'ok':'bad')+'">'+esc(f.verdict)+'</span>':'');
+  else if(e.journal==='quality')head=esc(f.dish)+' · партия '+esc(f.batch)+(f.temperature?' · <b>'+esc(f.temperature)+(/°/.test(f.temperature)?'':' °C')+'</b>':'')+(f.verdict?' <span class="tag '+(/^Допущено/.test(f.verdict)?'ok':'bad')+'">'+esc(f.verdict)+'</span>':'');
   else head=esc(f.zone||'')+' · '+esc(f.area||'');
   var keys=Object.keys(f).filter(function(k){return k!=='employeeId'&&LBL[k]});
   return '<div class="card"><div>'+head+'</div><div class="small muted" style="margin-top:6px">'+keys.map(function(k){return LBL[k]+': '+esc(f[k])}).join(' · ')+'</div>'+

@@ -271,7 +271,44 @@ def qdish():
         out.append([x['n'], k, cat, x['new'], x['uses'][:4], ws])
     out.sort(key=lambda x: (order.index(x[2]) if x[2] in order else 99, -x[3], x[0]))
     return json.dumps(out, ensure_ascii=False)
-wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD).replace('{{QDISH}}', qdish()))
+def qdish_dk():
+    """бракераж на ДК (логист догревает и отдаёт): готовые блюда; если горячее блюдо собирается из нескольких ПФ — меряем каждую часть"""
+    import datetime as _dt
+    cards = json.load(open(os.path.join(SRC, 'cards', 'cards.json'), encoding='utf-8'))
+    MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря']
+    now = (_dt.datetime.utcnow() + _dt.timedelta(hours=5)).date()
+    SKIP = re.compile(r'лук зел|укроп|зелень|помидор|айсберг|сливки|кукуруз|кунжут|заправка|соус для сэндвича|сухари', re.I)
+    order = ['Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Детское', 'Выпечка и десерты']
+    out = []
+    for c in cards:
+        cat, dish = c.get('cat'), c['name']
+        if not cat: continue
+        new = cat.startswith('Новые блюда')
+        m = re.search(r'ввод (\d+) (\w+)', cat)
+        if m and m.group(2) in MON:
+            d = _dt.date(now.year, MON.index(m.group(2)) + 1, int(m.group(1)))
+            if (d - now).days > 180: d = d.replace(year=d.year - 1)
+            if (now - d).days > 180: d = d.replace(year=d.year + 1)
+            if d > now: continue
+        low = dish.lower()
+        if new: cat = 'Супы' if re.search(r'суп|борщ', low) else 'Салаты' if 'салат' in low else 'Горячее'
+        if cat == 'Супы' or re.search(r'суп|борщ|бульон', low): parts = [[dish, 'soup']]
+        elif cat == 'Салаты': parts = [[dish, 'cold']]
+        elif cat == 'Выпечка и десерты': parts = [[dish, 'cold' if re.search(r'панна|котта', low) else 'none']]
+        else:
+            parts = []
+            for r in c['comp']:
+                raw = r[0]
+                if not re.search(r'пф', raw, re.I) or SKIP.search(raw): continue
+                n = re.sub(r'\s*\bпф\b', '', raw, flags=re.I).strip(' ,')
+                n = re.sub(r'\s*\d+\s*гр?\b', '', n).strip()
+                n = n[:1].upper() + n[1:]
+                if n not in [x[0] for x in parts]: parts.append([n, 'hot'])
+            if len(parts) <= 1: parts = [[dish, 'hot']]
+        out.append([dish, cat, 1 if new else 0, parts])
+    out.sort(key=lambda x: (order.index(x[1]) if x[1] in order else 99, -x[2]))
+    return json.dumps(out, ensure_ascii=False)
+wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD).replace('{{QDISH}}', qdish()).replace('{{QDISHDK}}', qdish_dk()))
 wr(os.path.join(OUT, 'kb/doc/index.html'), sub(None, rd(os.path.join(SRC, 'doc.html'))).replace('{{HEAD}}', HEAD))
 open(os.path.join(OUT, '.nojekyll'), 'w').close()
 os.makedirs(os.path.join(OUT, 'i18n'), exist_ok=True)
