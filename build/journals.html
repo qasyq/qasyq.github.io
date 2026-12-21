@@ -509,7 +509,7 @@ async function importStaff(file){
    (Object.keys(newPts).length?'<div class="card"><b>Новые точки: '+Object.keys(newPts).length+'</b><div class="small muted">'+Object.keys(newPts).map(function(k){var p=newPts[k];return esc(p.city+', '+p.name)+(p.hub?' (цех)':'')}).join('<br>')+'</div></div>':'')+
    (skip.length?'<div class="card"><b>Пропускаем: '+skip.length+'</b><div class="small muted">Алматы, Астана и центральный офис — пока не подключаем.</div></div>':'')+
    (Object.keys(unknown).length?'<div class="card" style="border-color:var(--bad)"><b>Точка не найдена — пропускаем</b><div class="small muted">'+Object.keys(unknown).map(function(k){return esc(k)+': '+unknown[k].length}).join('<br>')+'</div></div>':'')+
-   (gone.length?'<div class="card"><b>Есть в журналах, но нет в файле: '+gone.length+'</b><div class="small muted">Отметьте тех, кого отключить (уволенные). Записи в журналах останутся.</div><div style="max-height:220px;overflow:auto;margin-top:6px">'+gone.map(function(x){var pts=SP.filter(function(y){return y.staff_id===x.id}).map(function(y){return (pid[y.point_id]||{}).name||y.point_id}).join(', ');return '<label class="row" style="min-height:44px"><input type="checkbox" data-off="'+x.id+'" style="width:22px;height:22px"> <span><b>'+esc(x.name)+'</b><br><span class="small muted">'+esc(pts||'без точки')+'</span></span></label>'}).join('')+'</div></div>':'')+
+   (gone.length?'<div class="card"><b>Старые аккаунты, которых нет в файле: '+gone.length+'</b><div class="small muted">Отмеченных уберём: они пропадут из списков входа и потеряют доступ. Шефы, управляющие и администратор сюда не попадают. Их прежние записи в журналах останутся. Снимите галочку, если кого-то нужно оставить.</div><div style="max-height:220px;overflow:auto;margin-top:6px">'+gone.map(function(x){var pts=SP.filter(function(y){return y.staff_id===x.id}).map(function(y){return (pid[y.point_id]||{}).name||y.point_id}).join(', ');return '<label class="row" style="min-height:44px"><input type="checkbox" checked data-off="'+x.id+'" style="width:22px;height:22px"> <span><b>'+esc(x.name)+'</b><br><span class="small muted">'+esc(pts||'без точки')+'</span></span></label>'}).join('')+'</div></div>':'')+
    '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" type="button" id="icx">Отмена</button><button class="btn pri" style="flex:1" type="button" id="iok">Применить</button></div>';
   var sh=sheet(h);
   q('#icx',sh).onclick=function(){sh.remove()};
@@ -531,10 +531,10 @@ async function importStaff(file){
         var r4=await sb.from('staff_points').upsert({staff_id:w.ex.id,point_id:w.point});if(r4.error)err.push(w.first+' '+w.last+': '+r4.error.message)}
     }
     var off=[].slice.call(sh.querySelectorAll('[data-off]:checked')).map(function(x){return x.dataset.off});
-    if(off.length){var r5=await sb.from('staff').update({active:false}).in('id',off);if(r5.error)err.push('отключение: '+r5.error.message)}
+    if(off.length){var r5=await sb.from('staff').update({active:false}).in('id',off);if(r5.error)err.push('отключение: '+r5.error.message);await sb.from('staff_points').delete().in('staff_id',off)}
     sh.remove();
     if(err.length){var e2=sheet('<h2>Готово, но с ошибками</h2><p class="small">'+err.map(esc).join('<br>')+'</p><button class="btn full" id="ex2">Закрыть</button>');q('#ex2',e2).onclick=function(){e2.remove()}}
-    else toast('Готово: новых '+add.length+', обновлено '+moves.length+(off.length?', отключено '+off.length:''));
+    else toast('Готово: новых '+add.length+', обновлено '+moves.length+(off.length?', убрано старых '+off.length:''));
     var me=await sb.rpc('whoami');if(me.data)S.me=me.data;render();
   };
 }
