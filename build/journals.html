@@ -613,8 +613,8 @@ async function pointsSheet(s){
     sh.remove();toast('Доступ обновлён');staffView()};
 }
 /* ---------- импорт сотрудников из Excel (только администратор) ---------- */
-var IMP_MAP={'19 мкр-н дк':'aktau-19','19-2 мкр-н дк':'aktau-19-2','8 мкр-н дк':'aktau-8','19 мкрн цех':'aktau-hub','орбита дк':'kostanay-orbita','орбита цех':'kostanay-orbita-hub','алтай цех':'uk-orbita','гостиный двор дк':'uk-gostiny','домино дк':'uk-domino'};
-var IMP_NEW={'наурыз дк':{id:'kostanay-nauryz',city:'Костанай',name:'Наурыз ДК',hub:false,workshops:['kitchen']}};
+var IMP_MAP={'19 мкр-н дк':'aktau-19','19-2 мкр-н дк':'aktau-19','8 мкр-н дк':'aktau-8','19 мкрн цех':'aktau-hub','орбита дк':'kostanay-orbita','орбита цех':'kostanay-orbita-hub','алтай цех':'uk-orbita','наурыз дк':'kostanay-mayak','маяковского дк':'kostanay-mayak','маяковского':'kostanay-mayak','гостиный двор дк':'uk-gostiny','домино дк':'uk-domino'};
+var IMP_NEW={};
 var IMP_SKIP=['центральный офис'];
 var IMP_SKIPCITY=['алматы','астана'];   // эти города пока не подключаем
 function nrm(x){return String(x==null?'':x).toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim()}
