@@ -118,7 +118,7 @@ var J=[
  {id:'inspection',t:'Утренний осмотр и допуск',s:'Осмотр',h:'Перед сменой'},
  {id:'fridges',t:'Температура холодильников',s:'Холодильники',h:'Утром перед сменой и вечером, с фото термометра'},
  {id:'quality',t:'Бракераж готовой продукции',s:'Бракераж',h:'Температура каждой партии'},
- {id:'general',t:'Генеральная уборка',s:'Генеральная',h:'Раз в месяц'},
+ {id:'general',t:'Генеральная уборка',s:'Генеральная',h:'Раз в неделю'},
  {id:'daily',t:'Ежедневная уборка',s:'Уборка с фото',h:'Ежедневно, в конце смены'}];
 var WS={kitchen:'Кухня',hot:'Горячий цех',meat:'Мясной цех',peeling:'Зачистка овощей',cutting:'Нарезка овощей',molding:'Лепка',vegetable:'Овощной цех',salad:'Салатный цех',warehouse:'Склад',logistics:'Логистика'};
 var ROLE={admin:'Администратор',manager:'Шеф / управляющий',employee:'Сотрудник'};
@@ -249,6 +249,7 @@ async function counts(){
   var ph=await sb.from('photos').select('item_id').eq('point_id',S.point).eq('day',S.day).is('entry_id',null).is('replaced_by',null);
   var items={};(ph.data||[]).forEach(function(x){if(x.item_id)items[x.item_id]=1});
   J.forEach(function(j){var el=q('#cnt-'+j.id);if(!el)return;el.textContent=j.id==='daily'?(Object.keys(items).length+' с фото'):(c[j.id]?plural(c[j.id],'запись','записи','записей'):'Нет записей')});
+  if(!c.general){var gq=await sb.from('entries').select('day').eq('point_id',S.point).eq('journal','general').eq('deleted',false).lte('day',S.day).order('day',{ascending:false}).limit(1);var ge=q('#cnt-general');if(ge)ge.textContent=gq.data&&gq.data[0]?'Сегодня нет · последняя '+fmtDay(gq.data[0].day):'Ни разу не заполнялась'}
 }
 
 /* ---------- журналы ---------- */
@@ -717,10 +718,10 @@ function netMode(){
 async function progView(){
   var B=q('#body');var pts=S.me.points;var ids=pts.map(function(p){return p.id});
   B.innerHTML='<div id="pg"><p class="muted" style="margin-top:16px">Считаем…</p></div>';
-  var m1=S.day.slice(0,8)+'01';
+  var m1=new Date(Date.parse(S.day)-60*864e5).toISOString().slice(0,10);
   var R=await Promise.all([
     sb.from('entries').select('point_id,journal,fields,saved_at,author_name').in('point_id',ids).eq('day',S.day).eq('deleted',false),
-    sb.from('entries').select('point_id').in('point_id',ids).eq('journal','general').eq('deleted',false).gte('day',m1).lte('day',S.day),
+    sb.from('entries').select('point_id,day').in('point_id',ids).eq('journal','general').eq('deleted',false).gte('day',m1).lte('day',S.day),
     sb.from('equipment').select('id,point_id,active_from,retired_on').in('point_id',ids).lte('active_from',S.day),
     sb.from('photos').select('point_id,item_id').in('point_id',ids).eq('day',S.day).is('entry_id',null).is('replaced_by',null),
     sb.from('fridges').select('id,point_id,active_from,retired_on').in('point_id',ids).lte('active_from',S.day)
@@ -741,10 +742,10 @@ async function progView(){
     var nq=Object.keys(qd).length;
     var it=EQ.filter(function(e){return e.point_id===p.id}),ph={};PH.forEach(function(x){if(x.point_id===p.id)ph[x.item_id]=1});
     var c=[it.filter(function(e){return ph[e.id]}).length,it.length];
-    var g=G.filter(function(e){return e.point_id===p.id}).length;
+    var gl=G.filter(function(e){return e.point_id===p.id}).map(function(e){return e.day}).sort().pop()||null;var ga=gl?Math.round((Date.parse(S.day)-Date.parse(gl))/864e5):null;var g=ga!=null&&ga<=7;
     var parts=[a,b,[nq?1:0,1],c,[g?1:0,1]].filter(function(x){return x[1]>0}).map(function(x){return Math.min(1,x[0]/x[1])});
     var pc=parts.length?Math.round(parts.reduce(function(x,y){return x+y},0)/parts.length*100):0;
-    res.push({p:p,pc:pc,a:a,b:b,nq:nq,c:c,g:g,n:mine.length});
+    res.push({p:p,pc:pc,a:a,b:b,nq:nq,c:c,g:g,gl:gl,ga:ga,n:mine.length});
   });
   var all=res.length?Math.round(res.reduce(function(x,r){return x+r.pc},0)/res.length):0;
   var nrec=E.length,zero=res.filter(function(r){return !r.n});
@@ -753,9 +754,9 @@ async function progView(){
   h+='<div class="scroll">';
   cities.forEach(function(ct){
     h+='<p class="ovc">'+esc(ct)+'</p><table class="ov"><thead><tr><th>Точка</th><th>%</th><th>Осмотр</th><th>Холод.</th><th>Брак.</th><th>Уборка</th><th>Ген.</th></tr></thead><tbody>'+
-     res.filter(function(r){return r.p.city===ct}).map(function(r){return '<tr data-gp="'+esc(r.p.id)+'" tabindex="0"><td><b>'+esc(r.p.name)+'</b><br><span class="small muted">'+(r.p.hub?'цех':'ДК')+' · '+plural(r.n,'запись','записи','записей')+'</span></td><td><span class="pc" style="color:'+(r.pc>=90?'var(--ok)':r.pc>=50?'#b35a00':'var(--bad)')+'">'+r.pc+'</span></td><td>'+cell(r.a[0],r.a[1])+'</td><td>'+cell(r.b[0],r.b[1])+'</td><td>'+(r.nq?'<span class="c g">'+r.nq+'</span>':'<span class="c r">0</span>')+'</td><td>'+cell(r.c[0],r.c[1])+'</td><td>'+(r.g?'<span class="c g">✓</span>':'<span class="c y" title="нет в этом месяце">—</span>')+'</td></tr>'}).join('')+'</tbody></table>';
+     res.filter(function(r){return r.p.city===ct}).map(function(r){return '<tr data-gp="'+esc(r.p.id)+'" tabindex="0"><td><b>'+esc(r.p.name)+'</b><br><span class="small muted">'+(r.p.hub?'цех':'ДК')+' · '+plural(r.n,'запись','записи','записей')+'</span></td><td><span class="pc" style="color:'+(r.pc>=90?'var(--ok)':r.pc>=50?'#b35a00':'var(--bad)')+'">'+r.pc+'</span></td><td>'+cell(r.a[0],r.a[1])+'</td><td>'+cell(r.b[0],r.b[1])+'</td><td>'+(r.nq?'<span class="c g">'+r.nq+'</span>':'<span class="c r">0</span>')+'</td><td>'+cell(r.c[0],r.c[1])+'</td><td>'+(r.gl?'<span class="c '+(r.ga<=7?'g':r.ga<=14?'y':'r')+'" title="последняя генеральная">'+fmtDay(r.gl).slice(0,5)+'</span>':'<span class="c r" title="не было за 2 месяца">нет</span>')+'</td></tr>'}).join('')+'</tbody></table>';
   });
-  h+='</div><p class="muted small">Нажмите на точку — откроются её журналы. Осмотр — сотрудники точки; холодильники — замеры утром и вечером; бракераж — сколько блюд отмечено; уборка — пункты чек-листа с фото; генеральная — есть ли запись в этом месяце.</p>';
+  h+='</div><p class="muted small">Нажмите на точку — откроются её журналы. Осмотр — сотрудники точки; холодильники — замеры утром и вечером; бракераж — сколько блюд отмечено; уборка — пункты чек-листа с фото; генеральная — дата последней (зелёным, если была за последние 7 дней; оранжевым — 8–14 дней; красным — давно или не было).</p>';
   h+='<h3 style="margin-top:20px">Отклонения за день</h3>'+(dev.length?dev.map(function(d){return '<div class="dv"><span class="tag bad" style="flex:none">'+d[1]+'</span><div><b>'+esc(d[0].name)+'</b> · '+d[2]+'<div class="small muted">'+esc(d[3].author_name||'')+' · '+fmtTime(d[3].saved_at)+'</div></div></div>'}).join(''):'<p class="muted">Нет.</p>');
   var pg=q('#pg');pg.innerHTML=h;
   pg.querySelectorAll('[data-gp]').forEach(function(tr){var go=function(){S.point=tr.dataset.gp;try{localStorage.setItem('qj-point',S.point)}catch(e){}S.mode='pt';S.view='j';try{localStorage.setItem('qj-mode','pt')}catch(e){}render()};tr.onclick=go;tr.onkeydown=function(e){if(e.key==='Enter')go()}});
