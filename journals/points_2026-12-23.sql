@@ -1,0 +1,5 @@
+-- 23.12.2026: Наурыз ДК = Маяковского (объединены в kostanay-mayak «Маяковского (Наурыз)»);
+-- Актау 19-2 закрыт: точка скрыта (closed_on), персонал переведён на Актау 19, история записей сохранена.
+alter table points add column if not exists closed_on date;
+create or replace function public.login_points() returns table(id text, city text, name text) language sql stable security definer set search_path to 'public' as $f$ select id, city, name from points where closed_on is null order by city, sort, name $f$;
+create or replace function public.whoami() returns jsonb language sql stable security definer set search_path to 'public' as $f$ select jsonb_build_object('id',s.id,'name',s.name,'role',s.role,'points', coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'city',p.city,'name',p.name,'hub',p.hub,'workshops',p.workshops, 'my_workshops',(select sp.workshops from staff_points sp where sp.staff_id=s.id and sp.point_id=p.id)) order by p.city,p.sort,p.name) from points p where p.closed_on is null and can_point(p.id)),'[]')) from sessions x join staff s on s.id=x.staff_id where x.uid=auth.uid() and s.active $f$;
