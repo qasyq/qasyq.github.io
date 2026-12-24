@@ -82,6 +82,17 @@ for pid,c in cards.items():
     else:
         c['ws']=ws_of(c['n'])
         if c['ws']=='cutting': c['ws']='cut'
+# ПФ, которые идут только в салаты/сэндвичи (или в салатные ПФ) — салатный цех
+par=collections.defaultdict(set)
+for k,c in cards.items():
+    for i in c['items']:
+        if i['id']: par[i['id']].add(k)
+COLD={'Салаты','Сэндвичи'}
+for _ in range(4):
+    for k,c in cards.items():
+        if c.get('cat') or c.get('mono') or c.get('ws')=='salads': continue
+        ps=par.get(k)
+        if ps and all((cards[p].get('cat') in COLD) or cards[p].get('ws')=='salads' for p in ps): c['ws']='salads'
 json.dump({'date':TODAY,'cards':cards,'dishes':list(dishes)},open('ttk.json','w'),ensure_ascii=False,separators=(',',':'))
 cnt=collections.Counter(c.get('cat') or c.get('ws') for c in cards.values())
 print(len(dishes),len(cards),cnt,'\nmissing charts:',sorted(set(miss)),'\nmissing inn:',missing_inn)

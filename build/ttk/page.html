@@ -43,10 +43,12 @@ function loss(c){if(!c.mono||c.loss==null||c.loss==0)return '';return c.loss>=0?
 var USE={};
 function list(){
   var qs=$('#tt-q').value.trim().toLowerCase(),C=D.cards,ids=Object.keys(C),h='';
-  var cnt={};ids.forEach(function(i){var t=tabOf(C[i]);cnt[t]=(cnt[t]||0)+1});
+  var cnt={};ids.forEach(function(i){var t=tabOf(C[i]);cnt[t]=(cnt[t]||0)+1;if(C[i].cat==='Салаты'||C[i].cat==='Сэндвичи')cnt.salads=(cnt.salads||0)+1});
   $('#tt-tabs').innerHTML=TABS.map(function(t){return '<button type="button" role="tab" data-t="'+t[0]+'" aria-pressed="'+(!qs&&TAB===t[0])+'"><span>'+t[1]+'</span><small>'+(cnt[t[0]]||0)+'</small></button>'}).join('');
   var L=ids.filter(function(i){return qs?C[i].n.toLowerCase().indexOf(qs)>=0:tabOf(C[i])===TAB}).sort(function(a,b){return nm(C[a].n).localeCompare(nm(C[b].n),'ru')});
   var btn=function(i){var c=C[i];return '<button type="button" class="tt-b" data-id="'+i+'"><span>'+esc(nm(c.n))+'</span>'+loss(c)+'</button>'};
+  if(!qs&&TAB==='salads'){var sd=ids.filter(function(i){return C[i].cat==='Салаты'||C[i].cat==='Сэндвичи'}).sort(function(a,b){return nm(C[a].n).localeCompare(nm(C[b].n),'ru')});
+    h+='<p class="tt-g">Салаты и сэндвичи — сборка</p><div class="tt-grid">'+sd.map(btn).join('')+'</div><p class="tt-g">Полуфабрикаты салатного цеха</p>'+(L.length?'<div class="tt-grid">'+L.map(btn).join('')+'</div>':'');$('#tt-list').innerHTML=h;return}
   if(!qs&&TAB==='dishes'){CATS.forEach(function(cat){var g=L.filter(function(i){return C[i].cat===cat});if(g.length)h+='<p class="tt-g">'+cat+'</p><div class="tt-grid">'+g.map(btn).join('')+'</div>'})}
   else{if(TAB==='raw'&&!qs)h+='<p class="page-description" style="margin-top:0"><span>Карты, где один продукт: очистка, зачистка, разморозка, варка. Справа — отход при обработке; зелёным — привар (выход больше закладки).</span></p>';
     if(TAB==='cut'&&!qs)h+='<p class="page-description" style="margin-top:0"><span>Нарезка подготовленного продукта: соломка, кубик, полукольца и т. д.</span></p>';
