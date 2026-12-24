@@ -225,6 +225,21 @@ for f in ('kb-192.png', 'kb-512.png'):
     shutil.copy2(os.path.join(KB, 'assets', f), os.path.join(OUT, f.replace('kb-', 'icon-')))
 os.makedirs(os.path.join(OUT, 'journals'), exist_ok=True)
 # бракераж: список блюд на сегодня = блюда, которые сейчас на странице фотокарточек (ротация + продаются)
+def rot_out():
+    """блюда, которые по ротации уже выведены (неделя началась) — убираем их из бракеража"""
+    import datetime as _dt
+    try: t = open(os.path.join(ROT, 'index.html'), encoding='utf-8').read()
+    except Exception: return set()
+    now = (_dt.datetime.utcnow() + _dt.timedelta(hours=5)).date().isoformat()
+    out = set()
+    i = t.find('WEEKS=[')
+    if i < 0: return out
+    body = t[i:t.find('\n];', i)]
+    for wk in re.split(r"\n \{n:", body)[1:]:
+        m = re.search(r"from:'(\d{4}-\d\d-\d\d)'", wk)
+        if not m or m.group(1) > now: continue
+        for o in re.findall(r"out:'([^']+)'", wk): out.add(o.strip().lower())
+    return out
 def qdish():
     """бракераж: не целые блюда, а то, что выходит из горячего и салатного цеха, — полуфабрикаты (ПФ) из состава блюд ротации"""
     import datetime as _dt
@@ -234,9 +249,10 @@ def qdish():
     SKIP = re.compile(r'лук зел|укроп|зелень|помидор|айсберг|сливки|кукуруз|кунжут', re.I)
     order = ['Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Детское', 'Выпечка и десерты']
     comp = {}
+    GONE = rot_out()
     for c in cards:
         cat, dish = c.get('cat'), c['name']
-        if not cat: continue
+        if not cat or dish.strip().lower() in GONE: continue
         new = cat.startswith('Новые блюда')
         m = re.search(r'ввод (\d+) (\w+)', cat)
         if m and m.group(2) in MON:   # блюда следующей недели — только с дня ввода
@@ -280,9 +296,10 @@ def qdish_dk():
     SKIP = re.compile(r'лук зел|укроп|зелень|помидор|айсберг|сливки|кукуруз|кунжут|заправка|соус для сэндвича|сухари', re.I)
     order = ['Горячее', 'Супы', 'Салаты', 'Завтраки и сэндвичи', 'Детское', 'Выпечка и десерты']
     out = []
+    GONE = rot_out()
     for c in cards:
         cat, dish = c.get('cat'), c['name']
-        if not cat: continue
+        if not cat or dish.strip().lower() in GONE: continue
         new = cat.startswith('Новые блюда')
         m = re.search(r'ввод (\d+) (\w+)', cat)
         if m and m.group(2) in MON:
@@ -308,7 +325,9 @@ def qdish_dk():
         out.append([dish, cat, 1 if new else 0, parts])
     out.sort(key=lambda x: (order.index(x[1]) if x[1] in order else 99, -x[2]))
     return json.dumps(out, ensure_ascii=False)
-wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD).replace('{{QDISH}}', qdish()).replace('{{QDISHDK}}', qdish_dk()))
+_qd, _qdk = qdish(), qdish_dk()
+print('Бракераж: выведены по ротации —', ', '.join(sorted(rot_out())) or 'нет')
+wr(os.path.join(OUT, 'journals/index.html'), sub(None, rd(os.path.join(SRC, 'journals.html'))).replace('{{HEAD}}', HEAD).replace('{{QDISH}}', _qd).replace('{{QDISHDK}}', _qdk))
 wr(os.path.join(OUT, 'kb/doc/index.html'), sub(None, rd(os.path.join(SRC, 'doc.html'))).replace('{{HEAD}}', HEAD))
 open(os.path.join(OUT, '.nojekyll'), 'w').close()
 os.makedirs(os.path.join(OUT, 'i18n'), exist_ok=True)
