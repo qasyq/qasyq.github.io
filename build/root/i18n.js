@@ -10,7 +10,8 @@
 
   function tr(s) {
     if (!s || !CY.test(s)) return null;
-    var m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), core = m[2];
+    var m = s.match(/^(\s*(?:[·—]\s+)?)([\s\S]*?)((?:\s+[·—])?\s*)$/), core = m[2];
+    if (!core || !CY.test(core)) return null;
     var out = look(core);
     if (out == null && core.length <= 400) {
       var parts = core.split(/(\s+[—·]\s+|\s*\n\s*)/);
