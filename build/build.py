@@ -163,6 +163,7 @@ for src in glob.glob(KB + '/**/*', recursive=True):
     if os.path.isdir(src): continue
     rel = os.path.relpath(src, KB)
     if rel in ('kb.webmanifest', 'kb-sw.js', 'assets/install.js', 'assets/install.css'): continue
+    if re.match(r'assets/iiko-current/ttk-\d+\.pdf$', rel): continue   # старые ТТК-PDF: техкарты теперь собираются из iiko (build/ttk)
     dst = os.path.join(OUT, 'kb', rel)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if not rel.endswith('.html'):
@@ -183,9 +184,22 @@ for src in glob.glob(KB + '/**/*', recursive=True):
     t = GLINK.sub(to_viewer, t)
     for a, b in NEWTAB:
         t = t.replace(a, b)
+    if rel in ('dishes/new/index.html', 'dishes/new/qasyq/index.html', 'assets/iiko-current/index.html'):
+        t = re.sub(r'<main.*?</main>', lambda m: '<main class="wrap" id="main"><section class="page-heading"><div><p class="eyebrow">Блюда / ТТК</p><h1>Техкарты переехали</h1></div></section><p class="page-description">Все действующие техкарты — блюда, полуфабрикаты по цехам, нарезка и зачистка сырья — теперь в одном разделе и обновляются по iiko.</p><p><a class="folder-button" href="' + BASE + '/kb/dishes/recipes/">Открыть техкарты</a></p></main>', t, count=1, flags=re.S)
+    if rel == 'dishes/index.html':
+        _n = len(json.load(open(os.path.join(SRC, 'ttk', 'ttk.json'), encoding='utf-8'))['cards'])
+        t = re.sub(r'<a[^>]*href="[^"]*/kb/dishes/new/"[^>]*>.*?</a>', '', t, flags=re.S)
+        t = t.replace('Цех лепки, горячий, мясной, зачистка, нарезка, салатный цех и DK.', 'Блюда действующего меню, полуфабрикаты по цехам, отдельно — нарезка, зачистка и обработка сырья.')
+        t = re.sub(r'\d+ техкарт(?=</span>)', str(_n) + ' техкарт', t)
+    mt = re.match(r'dishes/recipes/(?:(\w+)/)?index\.html$', rel)
+    if mt:
+        TABMAP = {None: 'dishes', 'hot': 'hot', 'meat': 'meat', 'molding': 'molding', 'salads': 'salads', 'cutting': 'cut', 'cleaning': 'raw', 'dk': 'dishes'}
+        page = sub(None, rd(os.path.join(SRC, 'ttk', 'page.html'))).replace('{{TAB}}', TABMAP.get(mt.group(1), 'dishes'))
+        t = re.sub(r'<main.*?</main>', lambda m: page, t, count=1, flags=re.S)
     sec = 'dishes' if rel.startswith('assets/') else rel.split('/')[0]
     t = common(t, 'База знаний' + (' · ' + SECTION[sec] if sec in SECTION else ''))
     wr(dst, t)
+shutil.copy2(os.path.join(SRC, 'ttk', 'ttk.json'), os.path.join(OUT, 'kb/dishes/recipes/ttk.json'))
 css = os.path.join(OUT, 'kb/assets/style.css')
 wr(css, re.sub(r'(url\(["\']?)/(?!/)', r'\1' + BASE + '/kb/', rd(css)))
 
