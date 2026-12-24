@@ -1,5 +1,5 @@
 importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
-const V = 'qasyq-portal-v5';
+const V = 'qasyq-portal-v6';
 const B = '{{BASE}}';
 const SHELL = [B + '/', B + '/manifest.webmanifest', B + '/icon-192.png', B + '/i18n.js', B + '/i18n/kk.json', B + '/kb/', B + '/kb/assets/style.css', B + '/kb/assets/qasyq-logo.svg', B + '/bank/', B + '/rotation/'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting())));
