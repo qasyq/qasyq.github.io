@@ -304,8 +304,8 @@ var Q={list:[],ph:{},open:null,tv:{},pi:0,iss:false,sel:[],note:'',flt:'Горя
 var QC=[['Горячее','🍲','Горячее'],['Супы','🥣','Супы'],['Салаты','🥗','Салаты'],['Завтраки и сэндвичи','🥪','Завтраки'],['Детское','🧸','Детское'],['Выпечка и десерты','🧁','Выпечка, десерты']];
 function qHub(){var p=point();return !!(p&&p.hub)}
 function qItems(){
-  if(qHub())return QD.map(function(d){return {n:d[0],cat:d[2],nw:d[3],sub:d[4]&&d[4].length?'для: '+d[4].join(', '):'',ws:d[5],parts:[[d[0],d[1]]],N:QN}});
-  return QDK.map(function(d){return {n:d[0],cat:d[1],nw:d[2],sub:d[3].length>1?'по частям: '+d[3].map(function(x){return x[0]}).join(' + '):'',ws:'',parts:d[3],N:QS}});
+  if(qHub())return QD.map(function(d){return {n:d[0],cat:d[2],nw:d[3],sub:d[4]&&d[4].length?'<span>для:</span> '+d[4].map(function(u){return '<span>'+esc(u)+'</span>'}).join(', '):'',ws:d[5],parts:[[d[0],d[1]]],N:QN}});
+  return QDK.map(function(d){return {n:d[0],cat:d[1],nw:d[2],sub:d[3].length>1?'<span>по частям:</span> '+d[3].map(function(x){return '<span>'+esc(x[0])+'</span>'}).join(' + '):'',ws:'',parts:d[3],N:QS}});
 }
 function qLast(n){for(var i=0;i<Q.list.length;i++){if((Q.list[i].fields||{}).dish===n)return Q.list[i]}return null}
 function qFin(n){var e=qLast(n);return e&&e.fields.verdict!=='Отправлено догреть'}
@@ -326,7 +326,7 @@ function qDraw(){
     var n=it.n,e=qLast(n),f=e?e.fields:null,op=Q.open===n,cnt=Q.list.filter(function(x){return x.fields.dish===n}).length;
     var one=it.parts.length===1,k0=it.parts[0][1],nm=one?(k0==='none'?it.N.none.x:'норма '+it.N[k0].x):'норма '+it.N.hot.x+' для каждой части';
     var st=!e?'<span class="tag o">Не отмечено</span>':(/^Допущено/.test(f.verdict)?'<span class="tag ok">✓ '+(f.temperature&&one?esc(f.temperature)+'° · ':'')+fmtTime(e.saved_at)+'</span>':'<span class="tag bad">'+esc(f.verdict)+'</span>');
-    h+='<div class="qr '+(e?(/^Допущено/.test(f.verdict)?'ok':'no'):'')+'"><button type="button" class="qh" data-qo="'+esc(n)+'" aria-expanded="'+op+'"><span><b>'+esc(n)+(it.nw?'<span class="qnew">новое</span>':'')+'</b><span class="m">'+nm+(cnt>1?' · партий: '+cnt:'')+(it.sub?'<br>'+esc(it.sub):'')+'</span></span>'+st+'</button>';
+    h+='<div class="qr '+(e?(/^Допущено/.test(f.verdict)?'ok':'no'):'')+'"><button type="button" class="qh" data-qo="'+esc(n)+'" aria-expanded="'+op+'"><span><b>'+esc(n)+(it.nw?'<span class="qnew">новое</span>':'')+'</b><span class="m">'+nm+(cnt>1?' · <span>партий: '+cnt+'</span>':'')+(it.sub?'<br>'+it.sub:'')+'</span></span>'+st+'</button>';
     if(op){
       var ok=qState(it),pi=Math.min(Q.pi,it.parts.length-1),t=Q.tv[pi]||'',o1=qOne(it.N,it.parts[pi][1],t);
       h+='<div class="qp">';
@@ -417,7 +417,7 @@ function frDraw(){
   h+='<div class="qcat" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+['Утро','Вечер'].map(function(c){var n=cnt(Fr.items,c);return '<button type="button" class="qc" data-fc="'+c+'" aria-pressed="'+(chk===c)+'"><i aria-hidden="true">'+(c==='Утро'?'☀️':'🌙')+'</i><b>'+c+'</b><span>'+n+' из '+Fr.items.length+(n&&n===Fr.items.length?' ✓':'')+'</span></button>'}).join('')+'</div>';
   if(G.o.length>1)h+='<div class="qcat">'+G.o.map(function(w){var l=G.g[w],n=cnt(l,chk);return '<button type="button" class="qc" data-fw="'+esc(w)+'" aria-pressed="'+(w===ws)+'"><i aria-hidden="true">'+(FE[w]||'❄️')+'</i><b>'+esc(WS[w]||w)+'</b><span>'+n+' / '+l.length+(n===l.length?' ✓':'')+'</span></button>'}).join('')+'</div>';
   if(!Fr.items.length)h+='<p class="muted" style="margin-top:12px">Список холодильников пуст.'+(boss()?' Добавьте их кнопкой ниже.':' Попросите шефа добавить холодильники.')+'</p>';
-  if(G.o.length>1&&ws)h+='<p class="qg">'+esc((FE[ws]||'')+' '+(WS[ws]||ws))+' · '+chk.toLowerCase()+'</p>';
+  if(G.o.length>1&&ws)h+='<p class="qg"><span>'+(FE[ws]||'')+'</span> <span>'+esc(WS[ws]||ws)+'</span> · <span>'+chk.toLowerCase()+'</span></p>';
   cur.forEach(function(f){
     var e=frLast(f.id,chk),x=e?e.fields:null,op=Fr.open===f.id,ok=x&&x.state!=='Отклонение';
     var st=!e?'<span class="tag o">Не отмечено</span>':'<span class="tag '+(ok?'ok':'bad')+'">'+(ok?'✓ ':'')+esc(x.temperature)+'° · '+fmtTime(e.saved_at)+'</span>';
@@ -482,7 +482,7 @@ async function frManage(){
   var p=point(),W=(p.workshops||['kitchen']);
   var r=await sb.from('fridges').select('*').eq('point_id',S.point).is('retired_on',null).order('workshop').order('sort');var L=r.data||[];
   var tsel=function(v){return '<select name="kind">'+Object.keys(FK).map(function(k){return '<option value="'+k+'"'+(k===v?' selected':'')+'>'+FK[k][0]+' ('+frNorm({tmin:FK[k][1],tmax:FK[k][2]})+')</option>'}).join('')+'</select>'};
-  var sh=sheet('<h2>Холодильники точки</h2><p class="muted small">'+esc(p.name)+'. Переименуйте под свои (например, «Холодильник 2 — Liebherr у окна»), добавьте недостающие, лишние снимите.</p>'+
+  var sh=sheet('<h2>Холодильники точки</h2><p class="muted small"><span>'+esc(p.name)+'.</span> <span>Переименуйте под свои (например, «Холодильник 2 — Liebherr у окна»), добавьте недостающие, лишние снимите.</span></p>'+
    '<form class="card" id="fad"><b>Добавить</b>'+(W.length>1?'<label class="f">Цех<select name="ws">'+W.map(function(w){return '<option value="'+w+'"'+(w===Fr.ws?' selected':'')+'>'+esc(WS[w]||w)+'</option>'}).join('')+'</select></label>':'')+'<label class="f">Название<input name="name" required placeholder="Например, Холодильник 5"></label><label class="f">Тип и норма'+tsel('fridge')+'</label><button class="btn pri full" style="margin-top:10px">Добавить</button></form>'+
    '<div id="fl">'+L.map(function(f){return '<div class="row"><div><b>'+esc(f.name)+'</b><div class="small muted">'+esc(WS[f.workshop]||f.workshop)+' · '+frNorm(f)+'</div></div><span class="r"><button class="btn" style="min-height:36px;font-size:13px" data-fe="'+f.id+'">Изменить</button> <button class="btn" style="min-height:36px;font-size:13px" data-fr="'+f.id+'">Снять</button></span></div>'}).join('')+'</div><button class="btn full" style="margin-top:12px" id="fcl">Готово</button>');
   q('#fcl',sh).onclick=function(){sh.remove();frLoad()};
@@ -522,10 +522,10 @@ function entryCard(e,phs){
   var f=e.fields||{};var head='';
   if(e.journal==='inspection')head=esc(f.employee)+' · '+esc(f.area||'')+' <span class="tag '+(f.decision==='Допущен'?'ok':'bad')+'">'+esc(f.decision||'')+'</span>';
   else if(e.journal==='fridges')head=(f.fridgeId?'':'№ ')+esc(f.equipment)+' · '+esc(f.check||'')+' · <b>'+esc(f.temperature)+' °C</b>'+(f.state?' <span class="tag '+(f.state==='В норме'?'ok':'bad')+'">'+esc(f.state)+'</span>':'');
-  else if(e.journal==='quality')head=esc(f.dish)+' · партия '+esc(f.batch)+(f.temperature?' · <b>'+esc(f.temperature)+(/°/.test(f.temperature)?'':' °C')+'</b>':'')+(f.verdict?' <span class="tag '+(/^Допущено/.test(f.verdict)?'ok':'bad')+'">'+esc(f.verdict)+'</span>':'');
+  else if(e.journal==='quality')head='<span>'+esc(f.dish)+'</span> · <span>партия</span> '+esc(f.batch)+(f.temperature?' · <b>'+esc(f.temperature)+(/°/.test(f.temperature)?'':' °C')+'</b>':'')+(f.verdict?' <span class="tag '+(/^Допущено/.test(f.verdict)?'ok':'bad')+'">'+esc(f.verdict)+'</span>':'');
   else head=esc(f.zone||'')+' · '+esc(f.area||'');
   var keys=Object.keys(f).filter(function(k){return k!=='employeeId'&&k!=='fridgeId'&&LBL[k]});
-  return '<div class="card"><div>'+head+'</div><div class="small muted" style="margin-top:6px">'+keys.map(function(k){return LBL[k]+': '+esc(f[k])}).join(' · ')+'</div>'+
+  return '<div class="card"><div>'+head+'</div><div class="small muted" style="margin-top:6px">'+keys.map(function(k){return '<span>'+LBL[k]+'</span>: <span>'+esc(f[k])+'</span>'}).join(' · ')+'</div>'+
    ((phs||[]).length?'<div style="margin-top:8px">'+phs.map(function(p){return '<button class="btn" data-ph="'+esc(p.path)+'">Фото</button> '}).join('')+'</div>':'')+
    '<div class="small muted" style="margin-top:6px">'+esc(e.author_name||'')+' · '+fmtDay(e.day)+' · '+fmtTime(e.saved_at)+(boss()||e.author_id===S.me.id?' · <button class="btn" style="min-height:30px;padding:0 8px;font-size:12px" data-del="'+e.id+'">Удалить</button>':'')+'</div></div>';
 }
@@ -747,7 +747,7 @@ function stDraw(){
    (cs.length>1?'<div class="chips" style="margin-top:10px"><button class="chip" data-sc="" aria-pressed="'+(!ST.city)+'">Все города</button>'+cs.map(function(c){return '<button class="chip" data-sc="'+esc(c)+'" aria-pressed="'+(ST.city===c)+'">'+esc(c)+'</button>'}).join('')+'</div>':'')+
    '<div class="chips"><button class="chip" data-sf="all" aria-pressed="'+(ST.flt==='all')+'">Все</button><button class="chip" data-sf="none" aria-pressed="'+(ST.flt==='none')+'">Без точки'+(nNone?' · '+nNone:'')+'</button><button class="chip" data-sf="multi" aria-pressed="'+(ST.flt==='multi')+'">Несколько точек</button><button class="chip" data-sf="boss" aria-pressed="'+(ST.flt==='boss')+'">Шефы и управляющие</button><button class="chip" data-sf="off" aria-pressed="'+(ST.flt==='off')+'">Отключённые</button></div>'+
    '<p class="muted small" style="margin:6px 0 0">'+plural(L.length,'сотрудник','сотрудника','сотрудников')+' · нажмите на человека, чтобы отметить его точки</p>';
-  h+=L.slice(0,300).map(function(x){var pts=stPts(x.id);return '<button class="sr'+(x.active?'':' off')+'" data-se="'+x.id+'"><span style="flex:1"><b>'+esc(x.name)+'</b>'+(x.role!=='employee'?'<span class="rl '+x.role+'">'+(x.role==='admin'?'админ':'шеф / упр.')+'</span>':'')+'<span class="pts">'+(x.role==='manager'?(x.cities||[]).map(function(c){return '<span class="pt">весь '+esc(c)+'</span>'}).join(''):'')+(pts.length?pts.map(function(p){return '<span class="pt">'+esc(p.name)+'</span>'}).join(''):(x.role==='employee'?'<span class="pt none">нет доступа</span>':''))+'</span></span><span class="small muted" style="flex:none;text-align:right">'+(x.active?(x.pin_set_at?'ПИН ✓':'ПИН не задан'):'отключён')+'</span></button>'}).join('')||'<p class="muted">Никого не нашли.</p>';
+  h+=L.slice(0,300).map(function(x){var pts=stPts(x.id);return '<button class="sr'+(x.active?'':' off')+'" data-se="'+x.id+'"><span style="flex:1"><b>'+esc(x.name)+'</b>'+(x.role!=='employee'?'<span class="rl '+x.role+'">'+(x.role==='admin'?'админ':'шеф / упр.')+'</span>':'')+'<span class="pts">'+(x.role==='manager'?(x.cities||[]).map(function(c){return '<span class="pt"><span>весь</span> '+esc(c)+'</span>'}).join(''):'')+(pts.length?pts.map(function(p){return '<span class="pt">'+esc(p.name)+'</span>'}).join(''):(x.role==='employee'?'<span class="pt none">нет доступа</span>':''))+'</span></span><span class="small muted" style="flex:none;text-align:right">'+(x.active?(x.pin_set_at?'ПИН ✓':'ПИН не задан'):'отключён')+'</span></button>'}).join('')||'<p class="muted">Никого не нашли.</p>';
   if(L.length>300)h+='<p class="muted small">Показаны первые 300 — уточните поиск.</p>';
   B.innerHTML=h;
   var sq=q('#sq');sq.oninput=function(){ST.q=sq.value;var pos=sq.selectionStart;stDraw();var n=q('#sq');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
@@ -819,12 +819,12 @@ async function progView(){
   pts.forEach(function(p,i){
     var roster=(R[5+i].data||[]),mine=E.filter(function(e){return e.point_id===p.id});
     var J={};mine.forEach(function(e){(J[e.journal]=J[e.journal]||[]).push(e)});
-    var insp={};(J.inspection||[]).forEach(function(e){var f=e.fields||{};insp[f.employeeId||f.employee]=1;if(f.decision==='Не допущен')dev.push([p,'Осмотр',esc(f.employee||'')+' — не допущен',e])});
+    var insp={};(J.inspection||[]).forEach(function(e){var f=e.fields||{};insp[f.employeeId||f.employee]=1;if(f.decision==='Не допущен')dev.push([p,'Осмотр','<span>'+esc(f.employee||'')+'</span> — <span>не допущен</span>',e])});
     var a=[roster.filter(function(x){return insp[x.id]}).length,roster.length];
     var fl=FRL.filter(function(f){return f.point_id===p.id}),fd={};
-    (J.fridges||[]).forEach(function(e){var f=e.fields||{};var c=/^Утро/.test(f.check||'')?'у':/^Вечер/.test(f.check||'')?'в':'';if(c&&f.fridgeId)fd[f.fridgeId+c]=1;if(f.state==='Отклонение')dev.push([p,'Холодильник',esc(f.equipment)+' · '+esc(f.temperature)+'° ('+esc(f.range||'')+')'+(f.correction?' — '+esc(f.correction):''),e])});
+    (J.fridges||[]).forEach(function(e){var f=e.fields||{};var c=/^Утро/.test(f.check||'')?'у':/^Вечер/.test(f.check||'')?'в':'';if(c&&f.fridgeId)fd[f.fridgeId+c]=1;if(f.state==='Отклонение')dev.push([p,'Холодильник','<span>'+esc(f.equipment)+'</span> · '+esc(f.temperature)+'° · <span>'+esc(f.range||'')+'</span>'+(f.correction?' — <span>'+esc(f.correction)+'</span>':''),e])});
     var b=[fl.filter(function(f){return fd[f.id+'у']}).length+fl.filter(function(f){return fd[f.id+'в']}).length,fl.length*2];
-    var qd={};(J.quality||[]).forEach(function(e){var f=e.fields||{};if(f.dish&&f.verdict!=='Отправлено догреть')qd[f.dish]=1;if(f.verdict&&!/^Допущено/.test(f.verdict))dev.push([p,'Бракераж',esc(f.dish)+' — '+esc(f.verdict)+(f.temperature?' · '+esc(f.temperature)+'°':''),e])});
+    var qd={};(J.quality||[]).forEach(function(e){var f=e.fields||{};if(f.dish&&f.verdict!=='Отправлено догреть')qd[f.dish]=1;if(f.verdict&&!/^Допущено/.test(f.verdict))dev.push([p,'Бракераж','<span>'+esc(f.dish)+'</span> — <span>'+esc(f.verdict)+'</span>'+(f.temperature?' · '+esc(f.temperature)+'°':''),e])});
     var nq=Object.keys(qd).length;
     var it=EQ.filter(function(e){return e.point_id===p.id}),ph={};PH.forEach(function(x){if(x.point_id===p.id)ph[x.item_id]=1});
     var c=[it.filter(function(e){return ph[e.id]}).length,it.length];
@@ -835,7 +835,7 @@ async function progView(){
   });
   var all=res.length?Math.round(res.reduce(function(x,r){return x+r.pc},0)/res.length):0;
   var nrec=E.length,zero=res.filter(function(r){return !r.n});
-  var h='<div class="pg-all"><b>'+all+'%</b><div>Заполнено по сети за '+fmtDay(S.day)+'<br><span class="small" style="color:#d6d6cf">'+plural(nrec,'запись','записи','записей')+' · '+(dev.length?'<span style="color:#ffb4a8">'+plural(dev.length,'отклонение','отклонения','отклонений')+'</span>':'отклонений нет')+(zero.length?' · без записей: '+zero.map(function(r){return esc(r.p.name)}).join(', '):'')+'</span></div></div>';
+  var h='<div class="pg-all"><b>'+all+'%</b><div><span>Заполнено по сети за '+fmtDay(S.day)+'</span><br><span class="small" style="color:#d6d6cf">'+plural(nrec,'запись','записи','записей')+' · '+(dev.length?'<span style="color:#ffb4a8">'+plural(dev.length,'отклонение','отклонения','отклонений')+'</span>':'отклонений нет')+(zero.length?' · <span>без записей:</span> '+zero.map(function(r){return esc(r.p.name)}).join(', '):'')+'</span></div></div>';
   var cities=[];pts.forEach(function(p){if(cities.indexOf(p.city)<0)cities.push(p.city)});
   h+='<div class="scroll">';
   cities.forEach(function(ct){
