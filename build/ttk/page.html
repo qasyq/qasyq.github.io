@@ -64,6 +64,7 @@ function open(id,push){
   if(c.mono&&c.loss)h+=c.loss>=0?'<p class="tt-loss"><span>Отход при обработке:</span> '+String(c.loss).replace('.',',')+'%</p>':'<p class="tt-loss p"><span>Привар:</span> +'+String(-c.loss).replace('.',',')+'%</p>';
   var u=(USE[id]||[]).filter(function(x){return D.cards[x]});
   if(u.length)h+='<p class="tt-use"><span>Используется в:</span> '+u.map(function(x){return '<a data-id="'+x+'">'+esc(nm(D.cards[x].n))+'</a>'}).join(', ')+'</p>';
+  if(c.note)h+='<p class="tt-loss"><span>'+esc(c.note)+'</span></p>';
   h+='<p class="tt-src"><span>Источник: iiko, карта действует с</span> '+c.from.split('-').reverse().join('.')+'</p>';
   var b=$('#tt-body');b.innerHTML=h;b.dataset.id=id;$('#tt-back').hidden=!HIST.length;
   if(!$('#tt-card').open)$('#tt-card').showModal();$('#tt-card').scrollTop=0;

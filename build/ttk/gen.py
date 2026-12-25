@@ -93,6 +93,19 @@ for _ in range(4):
         if c.get('cat') or c.get('mono') or c.get('ws')=='salads': continue
         ps=par.get(k)
         if ps and all((cards[p].get('cat') in COLD) or cards[p].get('ws')=='salads' for p in ps): c['ws']='salads'
+# ручные изменения, пока их нет в iiko (overrides.json): применяются, если карта iiko старше даты изменения
+import os
+OV=json.load(open('overrides.json')) if os.path.exists('overrides.json') else {}
+for pid,o in OV.items():
+    c=cards.get(pid)
+    if not c or c['from']>=o['from']: continue
+    for it in c['items']:
+        if it['id'] in o.get('set',{}) or it['n'] in o.get('set',{}):
+            v=o['set'].get(it['id']) or o['set'].get(it['n']);it['b']=it['o']=v
+    if o.get('add'):
+        k=next((i for i,it in enumerate(c['items']) if it['id']==o.get('add_after')),len(c['items'])-1)
+        c['items'][k+1:k+1]=o['add']
+    c['from']=o['from'];c['note']=o.get('note','')
 json.dump({'date':TODAY,'cards':cards,'dishes':list(dishes)},open('ttk.json','w'),ensure_ascii=False,separators=(',',':'))
 cnt=collections.Counter(c.get('cat') or c.get('ws') for c in cards.values())
 print(len(dishes),len(cards),cnt,'\nmissing charts:',sorted(set(miss)),'\nmissing inn:',missing_inn)
