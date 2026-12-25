@@ -106,6 +106,7 @@ for pid,o in OV.items():
         k=next((i for i,it in enumerate(c['items']) if it['id']==o.get('add_after')),len(c['items'])-1)
         c['items'][k+1:k+1]=o['add']
     c['from']=o['from'];c['note']=o.get('note','')
+    if 'loss' in o: c['loss']=o['loss']
 json.dump({'date':TODAY,'cards':cards,'dishes':list(dishes)},open('ttk.json','w'),ensure_ascii=False,separators=(',',':'))
 cnt=collections.Counter(c.get('cat') or c.get('ws') for c in cards.values())
 print(len(dishes),len(cards),cnt,'\nmissing charts:',sorted(set(miss)),'\nmissing inn:',missing_inn)
