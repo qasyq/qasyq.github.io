@@ -313,7 +313,7 @@ function ptSwitch(){var g={},o=[];S.me.points.forEach(function(x){if(!g[x.city])
 function render(){
   if(!S.point){$app.innerHTML='<div class="card"><h2>'+esc(S.me.name)+', вы в системе</h2><p class="muted">Доступа к точке пока нет. Попросите шефа или управляющего вашего города открыть доступ: в разделе «Сотрудники» вы появитесь в списке «Ждут доступа».</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" id="rf">Проверить доступ</button><button class="btn" id="lo">Выйти</button></div></div>';q('#lo').onclick=logout;q('#rf').onclick=boot;return}
   document.body.classList.toggle('ro',ro());
-  if(look()){if(!S.mode){var sm='';try{sm=localStorage.getItem('qj-mode')||''}catch(e){}S.mode=sm||(allc()?'net':'pt')}if(ro()&&S.mode==='san')S.mode='net';if(S.mode==='net')return netMode();if(S.mode==='st')return staffMode();if(S.mode==='san')return sanMode()}
+  if(look()){if(!S.mode){var sm='';try{sm=localStorage.getItem('qj-mode')||''}catch(e){}S.mode=sm||(allc()?'net':'pt')}if(S.mode==='net')return netMode();if(S.mode==='st')return staffMode();if(S.mode==='san')return sanMode()}
   var p=point();
   var tabs=J.map(function(j){return '<button class="jt" data-j="'+j.id+'" aria-pressed="'+(S.view==='j'&&S.j===j.id)+'"><b>'+j.s+'</b><span id="cnt-'+j.id+'">…</span></button>'}).join('');
   if(boss()) tabs+='<button class="jt" data-v="staff" aria-pressed="'+(S.view==='staff')+'"><b>Сотрудники</b><span>ПИН и доступ</span></button><button class="jt" data-v="eq" aria-pressed="'+(S.view==='eq')+'"><b>Чек-лист</b><span>Оборудование</span></button><button class="jt" data-v="exp" aria-pressed="'+(S.view==='exp')+'"><b>Выгрузка</b><span>Для проверки</span></button>';
@@ -946,7 +946,7 @@ var SANC=[{k:'A',db:'Актау',l:'Актау',s:'Актау'},{k:'K',db:'Ко�
 var SST={todo:{l:'Не сделано',c:'r'},work:{l:'В работе',c:'y'},done:{l:'Выполнено',c:'g'}};
 var SV={rows:{},tab:'map',flt:{st:'',city:'',status:'',q:''},open:{},bc:'A',bo:{}};
 // Доступ к разделу — только у тех, кто внесён в таблицу san_access (сейчас — только Антон).
-function sanOk(){if(!S.me)return false;if(S.sanOk===undefined){S.sanOk=false;S.sanP=sb.rpc('san_me').then(function(r){if(r.data===true){S.sanOk=true;if(boss()&&S.mode!=='san')render()}})}return S.sanOk===true}
+function sanOk(){if(!S.me)return false;if(S.sanOk===undefined){S.sanOk=false;S.sanP=sb.rpc('san_me').then(function(r){if(r.data===true){S.sanOk=true;if(look()&&S.mode!=='san')render()}})}return S.sanOk===true}
 function sanCanEdit(c){if(window.SAN_RO||!S.me)return false;if(S.me.role==='admin')return true;return S.me.role==='manager'&&S.me.points.some(function(p){return p.city===c.db})}
 function sanFmt(ts,withTime){if(!ts)return '';var d=new Date(Date.parse(ts)+5*3600e3).toISOString();var s=d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(2,4);return withTime?s+' '+d.slice(11,16):s}
 function sanDay(v){return v?v.slice(8,10)+'.'+v.slice(5,7):''}
@@ -956,7 +956,7 @@ var SANIDX={};SAN.items.forEach(function(it,i){SANIDX[it.id]=i+1});
 async function sanMode(){
   sanOk();if(S.sanP)await S.sanP;
   if(!S.sanOk){S.mode='pt';return render()}
-  $app.innerHTML=modeBar()+'<div class="san-hero"><div><h1>Санитарное состояние городов</h1><div class="small">Дорожная карта к санитарно-эпидемиологическому заключению · Актау, Костанай, Өскемен</div></div><span class="san-lock">🔒 Видно только вам</span></div><div class="san-tabs" role="tablist">'+
+  $app.innerHTML=modeBar()+'<div class="san-hero"><div><h1>Санитарное состояние городов</h1><div class="small">Дорожная карта к санитарно-эпидемиологическому заключению · Актау, Костанай, Өскемен</div></div>'+(ro()?'<span class="san-lock">👁 Только просмотр</span>':'<span class="san-lock">🔒 Видно только вам и ЦО</span>')+'</div><div class="san-tabs" role="tablist">'+
     [['map','🗺 Карта'],['list','📋 Мероприятия'],['budget','💰 Бюджет']].map(function(t){return '<button role="tab" data-st="'+t[0]+'" aria-pressed="'+(SV.tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div><div id="sanb"><p class="muted" style="margin-top:16px">Загружаем…</p></div>';
   bindMode();
   $app.querySelectorAll('[data-st]').forEach(function(b){b.onclick=function(){SV.tab=b.dataset.st;$app.querySelectorAll('[data-st]').forEach(function(x){x.setAttribute('aria-pressed',x===b)});sanDraw()}});
