@@ -54,6 +54,8 @@ label.f input,label.f select,label.f textarea{display:block;width:100%;margin-to
 .sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center;z-index:1000}
 .sheet>div{background:var(--paper);width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px))}
 .sheet h2{font-size:22px}
+.ro #sadd,.ro #fman,.ro #imp,.ro form#add,.ro .sheet button[type=submit],.ro [data-del],.ro [data-rp],.ro [data-rm],.ro [data-pt]{display:none!important}
+.rob{align-self:center;margin-left:auto;padding:0 10px;font-size:12px;color:#6b6b63;white-space:nowrap}.rl.viewer{background:#e8f0fb;color:#1f4f8a}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;z-index:2000;font-weight:600;max-width:90vw}
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:10px}
 .photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#eee}
@@ -195,7 +197,7 @@ var J=[
  {id:'general',t:'Генеральная уборка',s:'Генеральная',h:'Раз в неделю'},
  {id:'daily',t:'Ежедневная уборка',s:'Уборка с фото',h:'Ежедневно, в конце смены'}];
 var WS={kitchen:'Кухня',hot:'Горячий цех',meat:'Мясной цех',peeling:'Зачистка овощей',cutting:'Нарезка овощей',molding:'Лепка',vegetable:'Овощной цех',salad:'Салатный цех',warehouse:'Склад',logistics:'Логистика'};
-var ROLE={admin:'Администратор',manager:'Шеф / управляющий',employee:'Сотрудник'};
+var ROLE={admin:'Администратор',manager:'Шеф / управляющий',employee:'Сотрудник',viewer:'Наблюдатель · только просмотр'};
 var S={me:null,point:null,day:today(),j:'inspection',view:'j',mode:null};
 
 function today(){return new Date(Date.now()+5*3600e3).toISOString().slice(0,10)}
@@ -204,6 +206,15 @@ function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){retur
 function fmtDay(d){var p=d.split('-');return p[2]+'.'+p[1]+'.'+p[0]}
 function fmtTime(ts){var d=new Date(new Date(ts).getTime()+5*3600e3);return d.toISOString().slice(11,16)}
 function boss(){return S.me&&(S.me.role==='admin'||S.me.role==='manager')}
+function ro(){return !!(S.me&&S.me.role==='viewer')}
+function look(){return boss()||ro()}
+function allc(){return S.me&&(S.me.role==='admin'||S.me.role==='viewer')}
+(function(){var F=sb.from.bind(sb),RP=sb.rpc.bind(sb),W={insert:1,update:1,upsert:1,delete:1};
+ function no(){toast('Режим просмотра — изменять нельзя');var r={data:null,error:{message:'Режим просмотра'}};var p=new Proxy(function(){},{get:function(t,k){if(k==='then')return function(a,b){return Promise.resolve(r).then(a,b)};return function(){return p}},apply:function(){return p}});return p}
+ sb.from=function(t){var b=F(t);if(!ro())return b;return new Proxy(b,{get:function(o,k){if(W[k])return no;var v=o[k];return typeof v==='function'?v.bind(o):v}})};
+ sb.rpc=function(n,a){if(ro()&&(n==='reset_pin'||n==='san_set'))return no();return RP(n,a)};
+ var SF=sb.storage.from.bind(sb.storage);sb.storage.from=function(b){var x=SF(b);if(ro())x.upload=function(){return no()};return x};
+})();
 function point(){return S.me.points.filter(function(p){return p.id===S.point})[0]}
 function areas(){var p=point();var w=(p&&p.workshops)||['kitchen'];return w.map(function(x){return WS[x]||x})}
 function toast(t){var d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(function(){d.remove()},2600)}
@@ -301,7 +312,8 @@ function ptSwitch(){var g={},o=[];S.me.points.forEach(function(x){if(!g[x.city])
   return '<div class="psw">'+o.map(function(c){return '<div class="psg">'+(o.length>1?'<span class="psc">'+esc(c)+'</span>':'')+g[c].map(function(x){return '<button class="chip" data-p="'+esc(x.id)+'" aria-pressed="'+(x.id===S.point)+'">'+esc(x.name)+'</button>'}).join('')+'</div>'}).join('')+'</div>'}
 function render(){
   if(!S.point){$app.innerHTML='<div class="card"><h2>'+esc(S.me.name)+', вы в системе</h2><p class="muted">Доступа к точке пока нет. Попросите шефа или управляющего вашего города открыть доступ: в разделе «Сотрудники» вы появитесь в списке «Ждут доступа».</p><div style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" id="rf">Проверить доступ</button><button class="btn" id="lo">Выйти</button></div></div>';q('#lo').onclick=logout;q('#rf').onclick=boot;return}
-  if(boss()){if(!S.mode){var sm='';try{sm=localStorage.getItem('qj-mode')||''}catch(e){}S.mode=sm||(S.me.role==='admin'?'net':'pt')}if(S.mode==='net')return netMode();if(S.mode==='st')return staffMode();if(S.mode==='san')return sanMode()}
+  document.body.classList.toggle('ro',ro());
+  if(look()){if(!S.mode){var sm='';try{sm=localStorage.getItem('qj-mode')||''}catch(e){}S.mode=sm||(allc()?'net':'pt')}if(ro()&&S.mode==='san')S.mode='net';if(S.mode==='net')return netMode();if(S.mode==='st')return staffMode();if(S.mode==='san')return sanMode()}
   var p=point();
   var tabs=J.map(function(j){return '<button class="jt" data-j="'+j.id+'" aria-pressed="'+(S.view==='j'&&S.j===j.id)+'"><b>'+j.s+'</b><span id="cnt-'+j.id+'">…</span></button>'}).join('');
   if(boss()) tabs+='<button class="jt" data-v="staff" aria-pressed="'+(S.view==='staff')+'"><b>Сотрудники</b><span>ПИН и доступ</span></button><button class="jt" data-v="eq" aria-pressed="'+(S.view==='eq')+'"><b>Чек-лист</b><span>Оборудование</span></button><button class="jt" data-v="exp" aria-pressed="'+(S.view==='exp')+'"><b>Выгрузка</b><span>Для проверки</span></button>';
@@ -781,18 +793,18 @@ async function eqView(){
   q('#el').querySelectorAll('[data-rt]').forEach(function(b){b.onclick=async function(){var t=new Date(Date.parse(today())+864e5).toISOString().slice(0,10);await sb.from('equipment').update({retired_on:t}).eq('id',b.dataset.rt);toast('Пункт снимется с чек-листа завтра');eqView()}});
 }
 /* ---------- обзор сети (администратор, шефы) ---------- */
-function modeBar(){if(!boss())return '';var M=[['net','📊 Обзор'],['st','👥 Сотрудники'],['pt','📋 Журналы']];if(typeof sanOk==='function'&&sanOk())M.push(['san','🏙 Санитарное состояние']);return '<div class="mb" role="tablist" aria-label="Режим">'+M.map(function(m){return '<button type="button" role="tab" data-md="'+m[0]+'" aria-pressed="'+((S.mode||'pt')===m[0])+'">'+m[1]+'</button>'}).join('')+'</div>'}
+function modeBar(){if(!look())return '';var M=[['net','📊 Обзор'],['st','👥 Сотрудники'],['pt','📋 Журналы']];if(typeof sanOk==='function'&&sanOk())M.push(['san','🏙 Санитарное состояние']);return '<div class="mb" role="tablist" aria-label="Режим">'+M.map(function(m){return '<button type="button" role="tab" data-md="'+m[0]+'" aria-pressed="'+((S.mode||'pt')===m[0])+'">'+m[1]+'</button>'}).join('')+(ro()?'<span class="rob">👁 Только просмотр</span>':'')+'</div>'}
 /* ---------- сотрудники и доступы (администратор — все, шеф/управляющий — свои города) ---------- */
 var ST={list:[],sp:[],q:'',city:'',flt:'all'};
 function myCities(){var c=[];S.me.points.forEach(function(p){if(c.indexOf(p.city)<0)c.push(p.city)});return c}
 async function staffMode(){
-  $app.innerHTML=modeBar()+'<div class="top"><div><h1>Сотрудники</h1><div class="muted small">'+(S.me.role==='admin'?'Все города':'Ваши города: '+esc(myCities().join(', ')))+' · доступ к точкам</div></div><div class="me"><b>'+esc(S.me.name)+'</b><br><span class="muted">'+ROLE[S.me.role]+'</span> · <button class="btn" style="min-height:32px;padding:0 10px;font-size:13px" id="lo">Выйти</button></div></div><div id="body"><p class="muted">Загрузка…</p></div>';
+  $app.innerHTML=modeBar()+'<div class="top"><div><h1>Сотрудники</h1><div class="muted small">'+(allc()?'Все города':'Ваши города: '+esc(myCities().join(', ')))+' · доступ к точкам</div></div><div class="me"><b>'+esc(S.me.name)+'</b><br><span class="muted">'+ROLE[S.me.role]+'</span> · <button class="btn" style="min-height:32px;padding:0 10px;font-size:13px" id="lo">Выйти</button></div></div><div id="body"><p class="muted">Загрузка…</p></div>';
   q('#lo').onclick=logout;bindMode();
   var R=await Promise.all([sb.from('staff').select('id,name,role,active,cities,pin_set_at,created_at').order('name'),sb.from('staff_points').select('staff_id,point_id')]);
   if(R[0].error){q('#body').innerHTML='<p class="err">Не удалось загрузить: '+esc(R[0].error.message)+'</p>';return}
   var mine={};S.me.points.forEach(function(p){mine[p.id]=p});var cs=myCities();
   ST.sp=(R[1].data||[]);
-  ST.list=(R[0].data||[]).filter(function(x){if(S.me.role==='admin')return true;if(x.role==='admin')return false;var has=ST.sp.some(function(y){return y.staff_id===x.id&&mine[y.point_id]});return has||(x.cities||[]).some(function(c){return cs.indexOf(c)>=0})});
+  ST.list=(R[0].data||[]).filter(function(x){if(allc())return true;if(x.role==='admin')return false;var has=ST.sp.some(function(y){return y.staff_id===x.id&&mine[y.point_id]});return has||(x.cities||[]).some(function(c){return cs.indexOf(c)>=0})});
   stDraw();
 }
 function stPts(id){var m={};S.me.points.forEach(function(p){m[p.id]=p});return ST.sp.filter(function(y){return y.staff_id===id}).map(function(y){return m[y.point_id]}).filter(Boolean)}
@@ -811,7 +823,7 @@ function stDraw(){
    (cs.length>1?'<div class="chips" style="margin-top:10px"><button class="chip" data-sc="" aria-pressed="'+(!ST.city)+'">Все города</button>'+cs.map(function(c){return '<button class="chip" data-sc="'+esc(c)+'" aria-pressed="'+(ST.city===c)+'">'+esc(c)+'</button>'}).join('')+'</div>':'')+
    '<div class="chips"><button class="chip" data-sf="all" aria-pressed="'+(ST.flt==='all')+'">Все</button><button class="chip" data-sf="none" aria-pressed="'+(ST.flt==='none')+'">Без точки'+(nNone?' · '+nNone:'')+'</button><button class="chip" data-sf="multi" aria-pressed="'+(ST.flt==='multi')+'">Несколько точек</button><button class="chip" data-sf="boss" aria-pressed="'+(ST.flt==='boss')+'">Шефы и управляющие</button><button class="chip" data-sf="off" aria-pressed="'+(ST.flt==='off')+'">Отключённые</button></div>'+
    '<p class="muted small" style="margin:6px 0 0">'+plural(L.length,'сотрудник','сотрудника','сотрудников')+' · нажмите на человека, чтобы отметить его точки</p>';
-  h+=L.slice(0,300).map(function(x){var pts=stPts(x.id);return '<button class="sr'+(x.active?'':' off')+'" data-se="'+x.id+'"><span style="flex:1"><b>'+esc(x.name)+'</b>'+(x.role!=='employee'?'<span class="rl '+x.role+'">'+(x.role==='admin'?'админ':'шеф / упр.')+'</span>':'')+'<span class="pts">'+(x.role==='manager'?(x.cities||[]).map(function(c){return '<span class="pt"><span>весь</span> '+esc(c)+'</span>'}).join(''):'')+(pts.length?pts.map(function(p){return '<span class="pt">'+esc(p.name)+'</span>'}).join(''):(x.role==='employee'?'<span class="pt none">нет доступа</span>':''))+'</span></span><span class="small muted" style="flex:none;text-align:right">'+(x.active?(x.pin_set_at?'ПИН ✓':'ПИН не задан'):'отключён')+'</span></button>'}).join('')||'<p class="muted">Никого не нашли.</p>';
+  h+=L.slice(0,300).map(function(x){var pts=stPts(x.id);return '<button class="sr'+(x.active?'':' off')+'" data-se="'+x.id+'"><span style="flex:1"><b>'+esc(x.name)+'</b>'+(x.role!=='employee'?'<span class="rl '+x.role+'">'+(x.role==='admin'?'админ':x.role==='viewer'?'ЦО · просмотр':'шеф / упр.')+'</span>':'')+'<span class="pts">'+(x.role==='manager'?(x.cities||[]).map(function(c){return '<span class="pt"><span>весь</span> '+esc(c)+'</span>'}).join(''):'')+(pts.length?pts.map(function(p){return '<span class="pt">'+esc(p.name)+'</span>'}).join(''):(x.role==='employee'?'<span class="pt none">нет доступа</span>':''))+'</span></span><span class="small muted" style="flex:none;text-align:right">'+(x.active?(x.pin_set_at?'ПИН ✓':'ПИН не задан'):'отключён')+'</span></button>'}).join('')||'<p class="muted">Никого не нашли.</p>';
   if(L.length>300)h+='<p class="muted small">Показаны первые 300 — уточните поиск.</p>';
   B.innerHTML=h;
   var sq=q('#sq');sq.oninput=function(){ST.q=sq.value;var pos=sq.selectionStart;stDraw();var n=q('#sq');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
@@ -823,11 +835,12 @@ function stDraw(){
 function stEdit(x){
   var adm=S.me.role==='admin',cs=myCities(),pts=x?stPts(x.id):[],have={};pts.forEach(function(p){have[p.id]=1});
   var role=x?x.role:'employee';
+  if(ro())return toast('Режим просмотра — изменять нельзя');
   if(x&&x.role==='admin'&&!adm)return toast('Администратора меняет только администратор');
   var grp={};S.me.points.forEach(function(p){(grp[p.city]=grp[p.city]||[]).push(p)});
   var h='<h2>'+(x?esc(x.name):'Новый сотрудник')+'</h2>'+
    '<label class="f">Фамилия и имя<input id="en" value="'+esc(x?x.name:'')+'" required></label>'+
-   (adm?'<label class="f">Роль</label>'+seg('role',['Сотрудник','Шеф / управляющий','Администратор'],{employee:'Сотрудник',manager:'Шеф / управляющий',admin:'Администратор'}[role]):'<p class="small muted" style="margin-top:10px">Роль: <b>'+ROLE[role]+'</b>'+(role==='employee'?'':' · роль меняет администратор')+'</p>')+
+   (adm?'<label class="f">Роль</label>'+seg('role',['Сотрудник','Шеф / управляющий','Администратор','Наблюдатель (ЦО)'],{employee:'Сотрудник',manager:'Шеф / управляющий',admin:'Администратор',viewer:'Наблюдатель (ЦО)'}[role]):'<p class="small muted" style="margin-top:10px">Роль: <b>'+ROLE[role]+'</b>'+(role==='employee'?'':' · роль меняет администратор')+'</p>')+
    '<div id="mgc"'+(role==='manager'?'':' class="hide"')+'><label class="f">Города шефа / управляющего <span class="muted small">видит все точки этих городов</span></label>'+(adm?cs:cs).map(function(c){return '<label class="ck"><input type="checkbox" data-mc="'+esc(c)+'"'+((x&&(x.cities||[]).indexOf(c)>=0)?' checked':'')+(adm?'':' disabled')+'> '+esc(c)+'</label>'}).join('')+'</div>'+
    '<label class="f">Точки, где работает <span class="muted small">можно несколько</span></label>'+Object.keys(grp).map(function(c){return '<p class="ovc" style="margin-top:12px">'+esc(c)+'</p>'+grp[c].map(function(p){return '<label class="ck"><input type="checkbox" data-pp="'+esc(p.id)+'"'+(have[p.id]?' checked':'')+'> <span style="flex:1">'+esc(p.name)+'</span><span class="small muted">'+(p.hub?'цех':'ДК')+'</span></label>'}).join('')}).join('')+
    (x?'<label class="ck" style="margin-top:12px;border:0"><input type="checkbox" id="eact"'+(x.active?' checked':'')+'> Активен (может входить)</label>':'')+
@@ -839,7 +852,7 @@ function stEdit(x){
   if(q('#erp',sh))q('#erp',sh).onclick=async function(){var r=await sb.rpc('reset_pin',{sid:x.id});toast(r.data==='OK'?'ПИН сброшен':'Не удалось сбросить');if(r.data==='OK'){x.pin_set_at=null;sh.remove();stDraw()}};
   q('#esv',sh).onclick=async function(){
     var btn=this,name=q('#en',sh).value.trim().replace(/\s+/g,' ');if(name.length<3)return toast('Укажите фамилию и имя');
-    var rb=sh.querySelector('[data-seg=role] [aria-pressed=true]');var nr=rb?{'Сотрудник':'employee','Шеф / управляющий':'manager','Администратор':'admin'}[rb.dataset.v]:role;
+    var rb=sh.querySelector('[data-seg=role] [aria-pressed=true]');var nr=rb?{'Сотрудник':'employee','Шеф / управляющий':'manager','Администратор':'admin','Наблюдатель (ЦО)':'viewer'}[rb.dataset.v]:role;
     var want={};sh.querySelectorAll('[data-pp]').forEach(function(c){if(c.checked)want[c.dataset.pp]=1});
     var pm={};S.me.points.forEach(function(p){pm[p.id]=p});
     var cities;if(nr==='manager'){cities=[].slice.call(sh.querySelectorAll('[data-mc]:checked')).map(function(c){return c.dataset.mc});if(!adm)cities=(x&&x.cities)||cities;if(!cities.length)return toast('Отметьте город шефа / управляющего')}
