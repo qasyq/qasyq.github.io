@@ -837,6 +837,7 @@ function stEdit(x){
   var role=x?x.role:'employee';
   if(ro())return toast('Режим просмотра — изменять нельзя');
   if(x&&x.role==='admin'&&!adm)return toast('Администратора меняет только администратор');
+  if(x&&x.role==='viewer'&&!adm)return toast('Доступы ЦО меняет только администратор');
   var grp={};S.me.points.forEach(function(p){(grp[p.city]=grp[p.city]||[]).push(p)});
   var h='<h2>'+(x?esc(x.name):'Новый сотрудник')+'</h2>'+
    '<label class="f">Фамилия и имя<input id="en" value="'+esc(x?x.name:'')+'" required></label>'+
